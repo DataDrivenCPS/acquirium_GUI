@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import DataTable from '../../../src/components/layout/DataTable'
@@ -74,6 +74,9 @@ describe('DataTable', () => {
     expect(screen.getByRole('columnheader', { name: 'Pump 2' })).toHaveAttribute('colspan', '1')
     expect(screen.getByRole('columnheader', { name: 'Time' })).toHaveAttribute('rowspan', '2')
     expect(screen.getAllByRole('columnheader', { name: 'Flow' })).toHaveLength(2) // the same header under two groups is fine
+    // the side lines of a group run down its columns, so the rows are separated by group too
+    const [row] = screen.getAllByRole('row').slice(-1)
+    expect(within(row).getAllByRole('cell').map((cell) => cell.className)).toEqual(['', 'group-first', 'group-last', 'group-first group-last'])
     expect(screen.getAllByRole('row')).toHaveLength(3) // group row, column row, one data row
   })
 

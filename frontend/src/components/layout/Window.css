@@ -97,6 +97,15 @@
   .sub-header th {
     top: 28px;
   }
+
+  /* the group heading's side lines carry on through the column headers and every row */
+  .group-first {
+    border-left: 1px solid var(--border);
+  }
+
+  .group-last {
+    border-right: 1px solid var(--border);
+  }
 }
 
 .muted {
