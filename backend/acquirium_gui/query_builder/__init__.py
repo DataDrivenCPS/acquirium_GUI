@@ -1,5 +1,5 @@
 """Turns the GUI query builder's steps into an Acquirium query, and into the matching Python."""
-from src.query_builder.query_spec import (
+from acquirium_gui.query_builder.query_spec import (
     MAX_ROWS,
     Call,
     QuerySpec,
@@ -10,11 +10,11 @@ from src.query_builder.query_spec import (
     to_python,
 )
 
-from src.query_builder.streams_query import run_streams
+from acquirium_gui.query_builder.streams_query import run_streams
 
-from src.query_builder.shaping import DEFAULT_READINGS_LIMIT, MAX_READINGS_LIMIT, ResultOptions
+from acquirium_gui.query_builder.shaping import DEFAULT_READINGS_LIMIT, MAX_READINGS_LIMIT, ResultOptions
 
-from src.query_builder.resolve import (
+from acquirium_gui.query_builder.resolve import (
     CANDIDATE_COUNT,
     RESOLVE_MARGIN,
     RESOLVE_MIN_SCORE,

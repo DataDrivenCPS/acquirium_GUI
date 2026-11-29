@@ -3,8 +3,8 @@ from types import SimpleNamespace
 import polars as pl
 import pytest
 from pydantic import ValidationError
-from src.query_builder import QuerySpec, run_query
-from src.query_builder.shaping import DEFAULT_READINGS_LIMIT, MAX_READINGS_LIMIT, ResultOptions, shape_readings
+from acquirium_gui.query_builder import QuerySpec, run_query
+from acquirium_gui.query_builder.shaping import DEFAULT_READINGS_LIMIT, MAX_READINGS_LIMIT, ResultOptions, shape_readings
 
 # Result options shape what a run returns: the metadata table (default) or the readings (timeseries values)
 # of the matched streams, with a row limit, an order, a wide or narrow layout and an optional group-by.

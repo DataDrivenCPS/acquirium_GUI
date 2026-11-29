@@ -2,7 +2,7 @@ from datetime import datetime
 from types import SimpleNamespace
 import polars as pl
 import pytest
-from src.query_builder import ResultOptions, run_streams
+from acquirium_gui.query_builder import ResultOptions, run_streams
 
 # run_streams answers a click in the streams window: the metadata of the chosen streams, or their readings.
 # The chosen points are matched against Acquirium's tables and never written into a query.

@@ -1,9 +1,9 @@
 from pathlib import Path
 from types import SimpleNamespace
 from fastapi.testclient import TestClient
-from src.server import app
+from acquirium_gui.server import app
 import pytest
-import src.server as server
+import acquirium_gui.server as server
 
 # Sample payloads in the shapes Acquirium 0.4.0a8 returns
 EMBEDDING_STATUS = {

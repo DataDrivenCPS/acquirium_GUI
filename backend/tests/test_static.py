@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 from fastapi.testclient import TestClient
 import pytest
-import src.server as server
+import acquirium_gui.server as server
 
 # The web app serves the built frontend at / and the existing API under /api.
 # acquirium's runtime is faked so no real server starts.

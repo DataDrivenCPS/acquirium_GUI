@@ -3,8 +3,8 @@ from types import SimpleNamespace
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
-import src.__main__ as cli
-import src.server as server
+import acquirium_gui.__main__ as cli
+import acquirium_gui.server as server
 
 
 @pytest.fixture

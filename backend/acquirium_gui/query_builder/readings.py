@@ -14,7 +14,7 @@ table's <alias>.label of the measurement node, "intake in flow rate") whenever t
 """
 from typing import Any
 import polars as pl
-from src.query_builder.shaping import NARROW_COLUMNS, ResultOptions, readings_arguments
+from acquirium_gui.query_builder.shaping import NARROW_COLUMNS, ResultOptions, readings_arguments
 
 def _node_columns(metadata: pl.DataFrame) -> list[str]:
     """The columns of the metadata table that hold a node (an entity or a measurement point), not one of its

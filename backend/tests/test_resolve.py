@@ -1,5 +1,5 @@
 import pytest
-from src.query_builder import MAX_ROWS, RESOLVE_MARGIN, RESOLVE_MIN_SCORE, ResolutionError, resolve_text, run_query, QuerySpec
+from acquirium_gui.query_builder import MAX_ROWS, RESOLVE_MARGIN, RESOLVE_MIN_SCORE, ResolutionError, resolve_text, run_query, QuerySpec
 
 def match(uri, score, label=None, stage="semantic"):
     return {"uri": uri, "label": label, "score": score, "match_stage": stage}

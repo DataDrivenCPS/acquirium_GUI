@@ -7,18 +7,18 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import acquirium as acquirium_lib
-from src.config import load_config
-from src.drivers import live_drivers
-from src.query_builder import QuerySpec, ResolveRequest, ResultOptions, query_attributes, resolve_text, run_query, run_streams, to_python
-from src.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
-from src.streams import has_streams, live_streams
+from acquirium_gui.config import load_config
+from acquirium_gui.drivers import live_drivers
+from acquirium_gui.query_builder import QuerySpec, ResolveRequest, ResultOptions, query_attributes, resolve_text, run_query, run_streams, to_python
+from acquirium_gui.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
+from acquirium_gui.streams import has_streams, live_streams
 
 logger = logging.getLogger(__name__)
 
 # Used when no --config is given and this file exists; otherwise Acquirium's built-in defaults apply.
 LOCAL_CONFIG_FILE = "acquirium.toml"
 
-# What the command line (src/__main__.py) asks for.
+# What the command line (acquirium_gui/__main__.py) asks for.
 # config: path to an Acquirium TOML, relative to the server's working directory (backend/) or absolute.
 # address: an already running Acquirium server. When set, the GUI attaches to it instead of starting its own,
 # and any config is ignored. The GUI never stops a server it did not start.

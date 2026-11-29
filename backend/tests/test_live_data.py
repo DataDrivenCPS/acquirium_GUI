@@ -2,8 +2,8 @@ import socket
 import time
 import pytest
 from fastapi.testclient import TestClient
-import src.server as server
-from src.server import app
+import acquirium_gui.server as server
+from acquirium_gui.server import app
 from config_stubs import METRICS
 
 # Acquirium's system-metrics driver registers these streams (labels from its source)

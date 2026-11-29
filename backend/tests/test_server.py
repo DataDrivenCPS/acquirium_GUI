@@ -6,16 +6,16 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 from fastapi.testclient import TestClient
-from src.config import ConfigError
-from src.query_builder import MAX_ROWS, RESOLVE_MIN_SCORE, QuerySpec, ResolutionError, resolve_text, run_query
-from src.server import app
+from acquirium_gui.config import ConfigError
+from acquirium_gui.query_builder import MAX_ROWS, RESOLVE_MIN_SCORE, QuerySpec, ResolutionError, resolve_text, run_query
+from acquirium_gui.server import app
 from config_stubs import PORTED
 import polars as pl
 import pytest
 # import the module, not `acq`: acq is reassigned in the lifespan
-import src.server as server
+import acquirium_gui.server as server
 
-# What the launcher (src/__main__.py) hands the server from --config and --address
+# What the launcher (acquirium_gui/__main__.py) hands the server from --config and --address
 def start_with(monkeypatch, **options):
     monkeypatch.setattr(server, "startup_options", server.StartupOptions(**options))
 

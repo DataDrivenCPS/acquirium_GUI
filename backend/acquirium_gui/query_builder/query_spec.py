@@ -9,9 +9,9 @@ from dataclasses import dataclass, field
 from typing import Annotated, Any, Literal, Optional, Union
 from acquirium.Client.explore import REGISTRY, Not
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, field_validator
-from src.query_builder.resolve import resolve_text
-from src.query_builder.readings import pull_readings
-from src.query_builder.shaping import ResultOptions, shape_readings
+from acquirium_gui.query_builder.resolve import resolve_text
+from acquirium_gui.query_builder.readings import pull_readings
+from acquirium_gui.query_builder.shaping import ResultOptions, shape_readings
 
 # Most rows a query run should send back; the rest are counted but left out
 MAX_ROWS = 1000

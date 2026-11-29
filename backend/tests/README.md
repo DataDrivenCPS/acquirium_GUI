@@ -67,7 +67,7 @@ Make sure your test file names are prefixed with 'test_' so pytest can discover 
 ## Result options tests
 
 All are `fast`. They check how a run's readings are shaped (limit, order, layout, group-by and aggregate; see
-[backend/src/query_builder/README.md](../src/query_builder/README.md)), with a fake Acquirium and no server.
+[backend/acquirium_gui/query_builder/README.md](../acquirium_gui/query_builder/README.md)), with a fake Acquirium and no server.
 
 `test_result_options.py`:
 

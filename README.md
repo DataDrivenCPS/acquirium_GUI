@@ -10,7 +10,7 @@ A web interface for [Acquirium](https://github.com/DataDrivenCPS/acquirium): liv
 | [`backend/`](backend/) | FastAPI server that owns one Acquirium instance and serves the page's data | [backend/README.md](backend/README.md) |
 
 Each folder has its own `tests/`. The query builder lives inside the backend, in
-[`backend/src/query_builder/`](backend/src/query_builder/).
+[`backend/acquirium_gui/query_builder/`](backend/acquirium_gui/query_builder/).
 
 ## Prerequisites
 
@@ -61,7 +61,7 @@ again to expand it.
   class names that don't match confidently list the closest nodes to pick from. **View readings** (enabled once the query has a measurements step) shows the matched
   streams' values with a data aggregation panel below them: readings per stream, order, layout, and group by
   stream with count, mean, min, max, sum, first or last. Apply re-runs with them. See
-  [backend/src/query_builder/README.md](backend/src/query_builder/README.md).
+  [backend/acquirium_gui/query_builder/README.md](backend/acquirium_gui/query_builder/README.md).
 - **Python**: (right of Query builder): the query as a standalone Python script, updated as the steps change, with a Copy button.
 - **Drivers** (bottom): the drivers feeding data into Acquirium, with their status and poll interval.
 - **Status** (button in the top-right corner): its dot sums up every check (green: all good, amber:
@@ -170,7 +170,7 @@ npm run dev -- --address http://127.0.0.1:8765
 
 The same flags work on the launcher itself, run from `backend/`. `--port` (default 8000), `--host`
 (default 127.0.0.1) and `--dist` (the built frontend folder, default `frontend/dist`) are also
-accepted; `uv run python -m src --help` lists them all.
+accepted; `uv run python -m acquirium_gui --help` lists them all.
 
 The `ACQUIRIUM_GUI_CONFIG` and `ACQUIRIUM_GUI_ADDRESS` environment variables are no longer read.
 Replace them with the flags above.

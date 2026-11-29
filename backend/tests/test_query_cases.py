@@ -6,8 +6,8 @@ fails now, and will report an unexpected pass (so the marker can be removed) onc
 """
 import pytest
 from fastapi.testclient import TestClient
-import src.server as server
-from src.server import app
+import acquirium_gui.server as server
+from acquirium_gui.server import app
 from test_server import wait_for_rows
 
 # Classes in the WaterTAP graph: "tank" matches exactly one class, but "pump" matches an ASHRAE 223 class

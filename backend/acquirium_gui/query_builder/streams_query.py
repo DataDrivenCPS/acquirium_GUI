@@ -9,10 +9,10 @@ layout, the limit and the grouping behave the same whichever way the streams wer
 """
 from typing import Any
 import polars as pl
-from src.query_builder.query_spec import table_result
-from src.query_builder.readings import pull_readings
-from src.query_builder.shaping import ResultOptions, shape_readings
-from src.streams import POINT, STREAM_ATTRIBUTES
+from acquirium_gui.query_builder.query_spec import table_result
+from acquirium_gui.query_builder.readings import pull_readings
+from acquirium_gui.query_builder.shaping import ResultOptions, shape_readings
+from acquirium_gui.streams import POINT, STREAM_ATTRIBUTES
 
 def _chosen_metadata(acq: Any, points: list[str]) -> pl.DataFrame:
     """The streams table cut down to the chosen points, in the order they were chosen. Raises ValueError for a point that is not a stream."""

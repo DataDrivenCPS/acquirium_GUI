@@ -8,12 +8,12 @@ Normally started with `npm run dev` from `frontend/` (see the [root README](../R
 it alone, from this folder:
 
 ```bash
-uv run python -m src --port 8000
+uv run python -m acquirium_gui --port 8000
 ```
 
 This serves the API under `/api` and, when `frontend/dist` exists (`npm run build` in `frontend/`),
 the built page at `/`. Without a build it serves the API only and logs a warning. Run
-`uv run python -m src --help` to see every flag.
+`uv run python -m acquirium_gui --help` to see every flag.
 
 ## Config
 
@@ -26,7 +26,7 @@ shutdown. `/runtime-info` reports `"mode": "attached"`. Otherwise the backend st
 2. Otherwise `acquirium.toml` in the working directory (`backend/`), if it exists.
 3. Otherwise Acquirium's built-in defaults (127.0.0.1 on a random port, data in `backend/.acquirium/`).
 
-`src/config.py` only checks that the file exists, ends in `.toml` and parses; Acquirium reads its
+`acquirium_gui/config.py` only checks that the file exists, ends in `.toml` and parses; Acquirium reads its
 contents. Don't set Acquirium's `[server] port` to 8000, which this server uses.
 
 The old `ACQUIRIUM_GUI_CONFIG` and `ACQUIRIUM_GUI_ADDRESS` environment variables are no longer read.
@@ -50,16 +50,16 @@ Paths are shown without the `/api` prefix the launcher adds (`GET /api/streams`,
 | `POST /query/run` | query builder steps run on Acquirium; a sample table if nothing matches and there are no streams. A rejected query is a 400 with `detail`, `candidates` and `text` |
 | `POST /query/streams` | the streams picked in the streams window, as `{points, options}`: their metadata, or with the readings view their readings, shaped like `/query/run`. An empty selection or a point that is not a stream is a 400; a sample table while Acquirium has no streams (metadata view only) |
 
-The query routes delegate to the [`query_builder`](src/query_builder/) package inside `src/`.
+The query routes delegate to the [`query_builder`](acquirium_gui/query_builder/) package inside `acquirium_gui/`.
 
 ## Layout
 
 ```
-src/server.py        app, lifespan (config + Acquirium start/stop) and the routes above, kept thin
-src/config.py        load_config(path) -> {"path": Path}; raises ConfigError
-src/streams.py       live_streams(acq), has_streams(acq)
-src/drivers.py       live_drivers(address): Acquirium's GET /drivers/list (its Python client has no call for it)
-src/sample_data.py   sample rows and live_or_sample()
+acquirium_gui/server.py        app, lifespan (config + Acquirium start/stop) and the routes above, kept thin
+acquirium_gui/config.py        load_config(path) -> {"path": Path}; raises ConfigError
+acquirium_gui/streams.py       live_streams(acq), has_streams(acq)
+acquirium_gui/drivers.py       live_drivers(address): Acquirium's GET /drivers/list (its Python client has no call for it)
+acquirium_gui/sample_data.py   sample rows and live_or_sample()
 tests/               see tests/README.md
 ```
 

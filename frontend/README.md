@@ -32,7 +32,7 @@ the `vite` command is a batch file, and Ctrl+C makes `cmd.exe` stop to ask "Term
 src/
   App.tsx, App.css        header (title + status button, top right) over the operator grid. Grid rows (App.css):
                           streams | graph, builder | python, results, drivers
-  api/types.ts            shapes of the backend's JSON; keep in sync with backend/src/server.py
+  api/types.ts            shapes of the backend's JSON; keep in sync with backend/acquirium_gui/server.py
   api/http.ts             postJson(): POST helper with readable errors (ApiError)
   format.ts               formatValue, formatTime
   hooks/                  usePolledJson (GET every 3 s; failures before its first success are 'starting',

@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 import polars as pl
 import pytest
-from src.streams import has_streams, live_streams
+from acquirium_gui.streams import has_streams, live_streams
 from fakes import STREAM_KEYS
 
 T1 = datetime(2026, 10, 11, 19, 52, 41, tzinfo=timezone.utc)

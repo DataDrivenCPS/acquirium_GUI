@@ -6,8 +6,8 @@ from acq_repo import (
     write_watertap_config,
 )
 from fastapi.testclient import TestClient
-import src.server as server
-from src.server import app
+import acquirium_gui.server as server
+from acquirium_gui.server import app
 
 
 # Returns the path of a config that loads the WaterTAP parquet data on a free port,

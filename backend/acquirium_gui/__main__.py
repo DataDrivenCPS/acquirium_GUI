@@ -1,13 +1,13 @@
 import argparse
 from pathlib import Path
 import uvicorn
-import src.server as server
-from src.server import create_web_app
+import acquirium_gui.server as server
+from acquirium_gui.server import create_web_app
 
 # Reads the command line; main() applies it
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
-        prog="python -m src",
+        prog="python -m acquirium_gui",
         description="Serve the Acquirium GUI",
     )
     parser.add_argument("--address", metavar="URL",

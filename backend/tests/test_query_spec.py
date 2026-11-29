@@ -3,7 +3,7 @@ import polars as pl
 import pytest
 from acquirium.Client.explore import REGISTRY, Not
 from pydantic import ValidationError
-from src.query_builder import MAX_ROWS, Call, QuerySpec, ResolutionError, apply_calls, query_attributes, run_query, to_calls, to_python
+from acquirium_gui.query_builder import MAX_ROWS, Call, QuerySpec, ResolutionError, apply_calls, query_attributes, run_query, to_calls, to_python
 
 
 def spec(*steps):
