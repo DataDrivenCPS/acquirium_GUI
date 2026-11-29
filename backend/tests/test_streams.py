@@ -41,10 +41,11 @@ METADATA = pl.DataFrame({
     "point.unit": ["unit:PERCENT", None, None],
     "point.data_source": [None, "SCADA", None],
 })
-# Newest reading per stream, in the shape of Query.dataframe(shape="narrow")
+# Newest reading per stream, in the shape of Query.dataframe(shape="narrow") in Acquirium 0.4.1, which names
+# the stream identifier column property_id
 LATEST = pl.DataFrame({
     "data_alias": ["point__CPU usage", "point__Pump state"],
-    "point_id": ["ns1:cpu_percent", "ns1:pump_state"],
+    "property_id": ["ns1:cpu_percent", "ns1:pump_state"],
     "time": [T1, T1],
     "value_numeric": [15.5, None],
     "value_text": [None, "running"],

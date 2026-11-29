@@ -14,7 +14,7 @@ METADATA = pl.DataFrame({
 })
 NARROW = pl.DataFrame({
     "data_alias": ["flow", "flow", "temp", "temp", "other"],
-    "point_id": ["ns1:flow", "ns1:flow", "ns1:temp", "ns1:temp", "ns1:other"],
+    "property_id": ["ns1:flow", "ns1:flow", "ns1:temp", "ns1:temp", "ns1:other"],
     "time": [datetime(2026, 1, 1, 0), datetime(2026, 1, 1, 1), datetime(2026, 1, 1, 0), datetime(2026, 1, 1, 1), datetime(2026, 1, 1, 0)],
     "value_numeric": [1.0, 3.0, 10.0, 20.0, 7.0],
     "value_text": [None, None, None, None, None],

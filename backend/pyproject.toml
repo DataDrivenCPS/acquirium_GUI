@@ -3,7 +3,6 @@ name = "acquirium-backend"
 version = "0.1.0"
 description = "FastAPI backend for Acquirium GUI"
 readme = "README.md"
-# Capped below 3.14: acquirium's onnxruntime dependency has no 3.14 wheels on macOS
 requires-python = ">=3.12,<3.14"
 
 authors = [
@@ -21,8 +20,7 @@ classifiers = [
 
 # Track your primary open-source dependencies directly inside the TOML
 dependencies = [
-    # Pinned pre-release: 0.3.1 (latest stable) lacks the init()/shutdown() runtime server.py uses
-    "acquirium==0.4.0a8",
+    "acquirium>=0.4.1",
     "fastapi>=0.141.1",
     "uvicorn>=0.38.0",
     "pydantic>=2.11",

@@ -60,6 +60,7 @@ acquirium_gui/config.py        load_config(path) -> {"path": Path}; raises Confi
 acquirium_gui/streams.py       live_streams(acq), has_streams(acq)
 acquirium_gui/drivers.py       live_drivers(address): Acquirium's GET /drivers/list (its Python client has no call for it)
 acquirium_gui/sample_data.py   sample rows and live_or_sample()
+acquirium_gui/acquirium_columns.py   with_point_id(table): Acquirium 0.4.1 names the stream identifier property_id, this app point_id
 tests/               see tests/README.md
 ```
 

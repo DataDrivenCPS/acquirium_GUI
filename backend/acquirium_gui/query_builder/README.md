@@ -26,7 +26,7 @@ did not match a node.
   Grouping and the wide layout are polars calls after the pull (Acquirium only limits and orders); the pull is
   always narrow, and a grouped run ignores `shape`.
 
-  **Which entity a reading belongs to.** Acquirium's readings name a stream (`data_alias`, `point_id`) but not
+  **Which entity a reading belongs to.** Acquirium's readings name a stream (`data_alias`, `point_id`) (Acquirium 0.4.1 calls that column `property_id`; `with_point_id` renames it as the table comes in) but not
   the entity it hangs off. The metadata table does: each row pairs the entities of a match with the measurement
   point. `pull_readings` finds the measurement columns of that table (the ones whose values are the readings'
   points), takes every other node column as an entity step, and joins on the point. The readings get one column

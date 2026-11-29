@@ -14,6 +14,7 @@ table's <alias>.label of the measurement node, "intake in flow rate") whenever t
 """
 from typing import Any
 import polars as pl
+from acquirium_gui.acquirium_columns import with_point_id
 from acquirium_gui.query_builder.shaping import NARROW_COLUMNS, ResultOptions, readings_arguments
 
 def _node_columns(metadata: pl.DataFrame) -> list[str]:
@@ -31,7 +32,7 @@ def _labels(metadata: pl.DataFrame, node: str) -> dict[str, str]:
 def pull_readings(query: Any, options: ResultOptions) -> pl.DataFrame:
     """The query's readings in the narrow layout, with the entity columns described above in front. Limit and
     order are Acquirium's, per stream."""
-    narrow = query.data(cast_value="str", **readings_arguments(options)).dataframe(shape="narrow")
+    narrow = with_point_id(query.data(cast_value="str", **readings_arguments(options)).dataframe(shape="narrow"))
     if narrow.height == 0:
         return narrow
     metadata = query.metadata()
