@@ -12,7 +12,7 @@ type ResultOptionsPanelProps = {
 // summarize them per stream (grouping and summarizing need the narrow layout). Changing a choice sends nothing; Apply runs the query again with them.
 function ResultOptionsPanel({ options, onChange, onApply, canApply }: ResultOptionsPanelProps) {
   const grouped = options.group_by !== ''
-  const narrow = grouped || options.shape === 'narrow' // grouping is only offered once the narrow layout is chosen
+  const narrow = grouped || options.shape === 'narrow' // Group by (and Summarize with) are only shown once the narrow layout is chosen
   const set = (change: Partial<ResultOptions>) => onChange({ ...options, ...change })
 
   return (
@@ -54,22 +54,19 @@ function ResultOptionsPanel({ options, onChange, onApply, canApply }: ResultOpti
           <option value="narrow">Narrow (a row per reading)</option>
         </select>
       </label>
-      <label>
-        Group by
-        <select
-          value={options.group_by}
-          disabled={!narrow}
-          title={narrow ? undefined : 'Choose the Narrow layout to group readings'}
-          onChange={(event) => set({ group_by: event.target.value, aggregate: 'count' })}
-        >
-          <option value="">No grouping</option>
-          {READINGS_GROUPS.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+      {narrow && (
+        <label>
+          Group by
+          <select value={options.group_by} onChange={(event) => set({ group_by: event.target.value, aggregate: 'count' })}>
+            <option value="">No grouping</option>
+            {READINGS_GROUPS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {grouped && (
         <label>
           Summarize with
