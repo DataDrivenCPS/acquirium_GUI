@@ -1,0 +1,10 @@
+{
+  "resolution": {
+    "min_score": 1.0,
+    "margin": 0.1,
+    "candidate_count": 5
+  },
+  "results": {
+    "max_rows": 1000
+  }
+}

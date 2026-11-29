@@ -164,6 +164,15 @@ ACQUIRIUM_GUI_CONFIG=/path/to/acquirium.toml npm run dev
 $env:ACQUIRIUM_GUI_CONFIG="C:\path\to\acquirium.toml"; npm run dev
 ```
 
+To use an Acquirium server that is already running instead of starting a new one, set
+`ACQUIRIUM_GUI_ADDRESS` (for example `http://127.0.0.1:8765`). The config is then ignored and the
+backend never stops that server when it shuts down. A command line argument will replace this
+variable once the static build exists.
+
+```bash
+ACQUIRIUM_GUI_ADDRESS=http://127.0.0.1:8765 npm run dev
+```
+
 To see live data, give Acquirium a driver, for example its built-in system-metrics driver:
 
 ```toml

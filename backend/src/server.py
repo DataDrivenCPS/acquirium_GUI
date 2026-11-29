@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import acquirium as acquirium_lib
 from src.config import load_config
@@ -163,3 +164,24 @@ def query_streams(request: StreamsRequest):
             return {"source": "sample", **SAMPLE_QUERY_RESULT}
         return rejected(error)
     return {"source": "live", **result}
+
+# The built frontend (npm run build writes it here)
+DEFAULT_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+# Wraps the API for production: the API under /api (the prefix the dev proxy strips) and the built frontend at /.
+# The wrapper owns the lifespan because a mounted app does not run its own; it reuses the API's, so Acquirium
+# starts and stops once. Without a built frontend only the API is served.
+def create_web_app(dist: Path = DEFAULT_DIST):
+    @asynccontextmanager
+    async def web_lifespan(web: FastAPI):
+        async with app.router.lifespan_context(app):
+            yield
+
+    web = FastAPI(lifespan=web_lifespan)
+    web.mount("/api", app)
+    if dist.is_dir():
+        # html=True serves index.html at /
+        web.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
+    else:
+        logger.warning("No built frontend at %s; serving the API only. Run `npm run build` in frontend/.", dist)
+    return web

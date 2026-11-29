@@ -13,6 +13,11 @@ uv run uvicorn src.server:app --port 8000
 
 ## Config
 
+To use an Acquirium server that is already running, set `ACQUIRIUM_GUI_ADDRESS` (for example
+`http://127.0.0.1:8765`). The backend attaches to it, ignores any config, and never stops it on
+shutdown. `/runtime-info` reports `"mode": "attached"`. Otherwise the backend starts its own server
+(`"mode": "managed"`) and stops it on shutdown, choosing the config like this:
+
 1. `ACQUIRIUM_GUI_CONFIG`, if set: a path to an Acquirium TOML, absolute or relative to `backend/`.
 2. Otherwise `backend/acquirium.toml`, if it exists.
 3. Otherwise Acquirium's built-in defaults (127.0.0.1 on a random port, data in `backend/.acquirium/`).
