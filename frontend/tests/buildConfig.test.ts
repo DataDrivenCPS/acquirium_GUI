@@ -12,8 +12,9 @@ describe('production build settings', () => {
     expect(config.build?.target).toEqual(['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'])
   })
 
-  it('writes the build to dist, where the backend looks for it', () => {
-    expect(config.build?.outDir ?? 'dist').toBe('dist')
+  it('writes the build into the backend package, which the wheel carries and the backend serves', () => {
+    expect(config.build?.outDir).toBe('../backend/acquirium_gui/web')
+    expect(config.build?.emptyOutDir).toBe(true) // the folder is outside the frontend, so Vite must be told it may clear it
   })
 
   it('keeps source maps out of the build', () => {
@@ -33,7 +34,11 @@ describe('npm scripts', () => {
   const scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts as Record<string, string>
 
   it('start builds the page, then runs the launcher so flags after -- reach it', () => {
-    expect(scripts.start).toMatch(/^npm run build && uv run .*python -m src$/)
+    expect(scripts.start).toMatch(/^npm run build && uv run .*python -m acquirium_gui$/)
+  })
+
+  it('build:wheel builds the page and then only the wheel, so releases need no separate copy step', () => {
+    expect(scripts['build:wheel']).toBe('npm run build && uv build --directory ../backend --wheel')
   })
 
   it('does not use the old uvicorn command anywhere', () => {

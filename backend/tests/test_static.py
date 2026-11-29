@@ -1,3 +1,4 @@
+from pathlib import Path
 from types import SimpleNamespace
 from fastapi.testclient import TestClient
 import pytest
@@ -80,5 +81,7 @@ def test_missing_dist_is_logged(fake_runtime, tmp_path, caplog):
 
 
 @pytest.mark.fast
-def test_default_dist_is_the_frontend_build_folder():
-    assert server.DEFAULT_DIST.parts[-2:] == ("frontend", "dist")
+def test_default_dist_is_the_web_folder_inside_the_package():
+    # npm run build writes the page there, and the wheel carries it, so no Node is needed to serve it
+    assert server.DEFAULT_DIST == Path(server.__file__).resolve().parent / "web"
+    assert server.DEFAULT_DIST.parts[-2:] == ("acquirium_gui", "web")

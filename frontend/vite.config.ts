@@ -6,7 +6,9 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   base: '/', // the backend serves the built page from the site root
-  build: { // settings for npm run build, whose output (dist/) the backend serves
+  build: { // settings for npm run build
+    outDir: '../backend/acquirium_gui/web', // into the backend package: the backend serves it and the wheel carries it
+    emptyOutDir: true, // the folder is outside the frontend, so Vite must be told it may clear it
     // The oldest browsers the build supports. These match Vite 8's default ('baseline-widely-available');
     // naming them keeps a Vite upgrade from changing the list unnoticed.
     target: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],

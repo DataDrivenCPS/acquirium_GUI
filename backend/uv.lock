@@ -40,9 +40,9 @@ wheels = [
 ]
 
 [[package]]
-name = "acquirium-backend"
+name = "acquirium-gui"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "acquirium" },
     { name = "fastapi" },

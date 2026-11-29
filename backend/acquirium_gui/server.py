@@ -171,8 +171,8 @@ def query_streams(request: StreamsRequest):
         return rejected(error)
     return {"source": "live", **result}
 
-# The built frontend (npm run build writes it here)
-DEFAULT_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+# The built frontend: npm run build writes it into the package, and the wheel carries it, so serving it needs no Node
+DEFAULT_DIST = Path(__file__).resolve().parent / "web"
 
 # Wraps the API for production: the API under /api (the prefix the dev proxy strips) and the built frontend at /.
 # The wrapper owns the lifespan because a mounted app does not run its own; it reuses the API's, so Acquirium
@@ -189,5 +189,5 @@ def create_web_app(dist: Path = DEFAULT_DIST):
         # html=True serves index.html at /
         web.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
     else:
-        logger.warning("No built frontend at %s; serving the API only. Run `npm run build` in frontend/.", dist)
+        logger.warning("No built frontend at %s; serving the API only. Run `npm run build` in frontend/ to create it.", dist)
     return web

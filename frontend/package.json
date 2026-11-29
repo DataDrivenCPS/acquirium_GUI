@@ -9,6 +9,7 @@
     "dev:web": "vite",
     "dev:api": "uv run --directory ../backend python -m acquirium_gui --port 8000",
     "build": "tsc -b && vite build",
+    "build:wheel": "npm run build && uv build --directory ../backend --wheel",
     "start": "npm run build && uv run --directory ../backend python -m acquirium_gui",
     "lint": "oxlint",
     "test": "npm run test:backend && npm run test:frontend",
