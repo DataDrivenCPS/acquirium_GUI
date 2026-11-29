@@ -5,6 +5,12 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  base: '/', // the backend serves the built page from the site root
+  build: { // settings for npm run build, whose output (dist/) the backend serves
+    // The oldest browsers the build supports. These match Vite 8's default ('baseline-widely-available');
+    // naming them keeps a Vite upgrade from changing the list unnoticed.
+    target: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],
+  },
   server: { // holds settings for the development server
     proxy: { // lists the request paths Vite should forward instead of handling itself
       '/api': { // any request starting with /api, sent on unchanged: the backend serves its API under /api

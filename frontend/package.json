@@ -9,6 +9,7 @@
     "dev:web": "vite",
     "dev:api": "uv run --directory ../backend python -m src --port 8000",
     "build": "tsc -b && vite build",
+    "start": "npm run build && uv run --directory ../backend python -m src",
     "lint": "oxlint",
     "test": "npm run test:backend && npm run test:frontend",
     "test:frontend": "vitest run",
