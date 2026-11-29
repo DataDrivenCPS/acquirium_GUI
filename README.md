@@ -152,26 +152,28 @@ The **Export** buttons above the Query results table save what the table shows a
 ## Configuring Acquirium
 
 By default the backend uses `backend/acquirium.toml` if it exists, otherwise Acquirium's built-in
-local defaults, with data stored in `backend/.acquirium/`. To use another config, set
-`ACQUIRIUM_GUI_CONFIG` to its path (absolute, or relative to `backend/`) before `npm run dev`. The
-Status list's Config row shows which one was loaded.
+local defaults, with data stored in `backend/.acquirium/`. To use another config, pass `--config`
+with its path (absolute, or relative to `backend/`). The Status list's Config row shows which one
+was loaded. Anything after `--` in `npm run dev` goes to the backend:
 
 ```bash
-ACQUIRIUM_GUI_CONFIG=/path/to/acquirium.toml npm run dev
+npm run dev -- --config /path/to/acquirium.toml
 ```
 
-```powershell
-$env:ACQUIRIUM_GUI_CONFIG="C:\path\to\acquirium.toml"; npm run dev
-```
-
-To use an Acquirium server that is already running instead of starting a new one, set
-`ACQUIRIUM_GUI_ADDRESS` (for example `http://127.0.0.1:8765`). The config is then ignored and the
-backend never stops that server when it shuts down. A command line argument will replace this
-variable once the static build exists.
+To use an Acquirium server that is already running instead of starting a new one, pass `--address`
+(for example `http://127.0.0.1:8765`). The config is then ignored and the backend never stops that
+server when it shuts down.
 
 ```bash
-ACQUIRIUM_GUI_ADDRESS=http://127.0.0.1:8765 npm run dev
+npm run dev -- --address http://127.0.0.1:8765
 ```
+
+The same flags work on the launcher itself, run from `backend/`. `--port` (default 8000), `--host`
+(default 127.0.0.1) and `--dist` (the built frontend folder, default `frontend/dist`) are also
+accepted; `uv run python -m src --help` lists them all.
+
+The `ACQUIRIUM_GUI_CONFIG` and `ACQUIRIUM_GUI_ADDRESS` environment variables are no longer read.
+Replace them with the flags above.
 
 To see live data, give Acquirium a driver, for example its built-in system-metrics driver:
 

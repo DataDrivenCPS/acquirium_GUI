@@ -8,24 +8,32 @@ Normally started with `npm run dev` from `frontend/` (see the [root README](../R
 it alone, from this folder:
 
 ```bash
-uv run uvicorn src.server:app --port 8000
+uv run python -m src --port 8000
 ```
+
+This serves the API under `/api` and, when `frontend/dist` exists (`npm run build` in `frontend/`),
+the built page at `/`. Without a build it serves the API only and logs a warning. Run
+`uv run python -m src --help` to see every flag.
 
 ## Config
 
-To use an Acquirium server that is already running, set `ACQUIRIUM_GUI_ADDRESS` (for example
+To use an Acquirium server that is already running, pass `--address` (for example
 `http://127.0.0.1:8765`). The backend attaches to it, ignores any config, and never stops it on
 shutdown. `/runtime-info` reports `"mode": "attached"`. Otherwise the backend starts its own server
 (`"mode": "managed"`) and stops it on shutdown, choosing the config like this:
 
-1. `ACQUIRIUM_GUI_CONFIG`, if set: a path to an Acquirium TOML, absolute or relative to `backend/`.
-2. Otherwise `backend/acquirium.toml`, if it exists.
+1. `--config`, if given: a path to an Acquirium TOML, absolute or relative to `backend/`.
+2. Otherwise `acquirium.toml` in the working directory (`backend/`), if it exists.
 3. Otherwise Acquirium's built-in defaults (127.0.0.1 on a random port, data in `backend/.acquirium/`).
 
 `src/config.py` only checks that the file exists, ends in `.toml` and parses; Acquirium reads its
 contents. Don't set Acquirium's `[server] port` to 8000, which this server uses.
 
+The old `ACQUIRIUM_GUI_CONFIG` and `ACQUIRIUM_GUI_ADDRESS` environment variables are no longer read.
+
 ## Routes
+
+Paths are shown without the `/api` prefix the launcher adds (`GET /api/streams`, and so on).
 
 | Route | Returns |
 | --- | --- |

@@ -6,6 +6,7 @@ from acq_repo import (
     write_watertap_config,
 )
 from fastapi.testclient import TestClient
+import src.server as server
 from src.server import app
 
 
@@ -27,6 +28,6 @@ def watertap_config(tmp_path_factory):
 @pytest.fixture(scope="class")
 def watertap_server(watertap_config):
     with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("ACQUIRIUM_GUI_CONFIG", str(watertap_config))
+        patch.setattr(server, "startup_options", server.StartupOptions(config=str(watertap_config)))
         with TestClient(app=app) as client:
             yield client

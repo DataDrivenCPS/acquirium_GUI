@@ -10,8 +10,7 @@ import src.server as server
 @pytest.fixture
 def fake_runtime(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)  # an empty working directory has no acquirium.toml to find
-    monkeypatch.delenv("ACQUIRIUM_GUI_CONFIG", raising=False)
-    monkeypatch.delenv("ACQUIRIUM_GUI_ADDRESS", raising=False)
+    monkeypatch.setattr(server, "startup_options", server.StartupOptions())
     monkeypatch.setattr(server.acquirium_lib, "init", lambda config=None, address=None: SimpleNamespace(address="http://127.0.0.1:1"))
     monkeypatch.setattr(server.acquirium_lib, "shutdown", lambda: None)
 

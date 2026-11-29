@@ -1,6 +1,6 @@
 import logging
-import os
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -15,34 +15,40 @@ from src.streams import has_streams, live_streams
 
 logger = logging.getLogger(__name__)
 
-# Path to an Acquirium TOML config, relative to the server's working directory (backend/) or absolute.
-CONFIG_ENV_VAR = "ACQUIRIUM_GUI_CONFIG"
-# Used when CONFIG_ENV_VAR is unset and this file exists; otherwise Acquirium's built-in defaults apply.
+# Used when no --config is given and this file exists; otherwise Acquirium's built-in defaults apply.
 LOCAL_CONFIG_FILE = "acquirium.toml"
-# Address of an already running Acquirium server. When set, the GUI attaches to it instead of starting its own,
+
+# What the command line (src/__main__.py) asks for.
+# config: path to an Acquirium TOML, relative to the server's working directory (backend/) or absolute.
+# address: an already running Acquirium server. When set, the GUI attaches to it instead of starting its own,
 # and any config is ignored. The GUI never stops a server it did not start.
-ADDRESS_ENV_VAR = "ACQUIRIUM_GUI_ADDRESS"
+@dataclass(frozen=True)
+class StartupOptions:
+    address: str | None = None
+    config: str | None = None
+
+# Set by the launcher before the app starts; the lifespan reads it on startup
+startup_options = StartupOptions()
+
+# Reads the startup source from the options: (address, config_path). The address wins when both are set.
+def resolve_startup(options: StartupOptions):
+    if options.address:
+        if options.config:
+            logger.warning("--address is set, ignoring --config")
+        return options.address, None
+    config_path = options.config
+    if not config_path and Path(LOCAL_CONFIG_FILE).is_file():
+        config_path = LOCAL_CONFIG_FILE
+    return None, config_path
 
 acq = None
 config = None
 attached = False
 
-# Reads the startup source from the environment: (address, config_path). The address wins when both are set.
-def resolve_startup(environ):
-    address = environ.get(ADDRESS_ENV_VAR)
-    if address:
-        if environ.get(CONFIG_ENV_VAR):
-            logger.warning("%s is set, ignoring %s", ADDRESS_ENV_VAR, CONFIG_ENV_VAR)
-        return address, None
-    config_path = environ.get(CONFIG_ENV_VAR)
-    if not config_path and Path(LOCAL_CONFIG_FILE).is_file():
-        config_path = LOCAL_CONFIG_FILE
-    return None, config_path
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global acq, config, attached
-    address, config_path = resolve_startup(os.environ)
+    address, config_path = resolve_startup(startup_options)
     if address:
         config = None
         acq = acquirium_lib.init(address=address)

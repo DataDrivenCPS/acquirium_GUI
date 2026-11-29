@@ -1,8 +1,8 @@
 # Frontend
 
 The operator page: a React + TypeScript + Vite app. It reads everything from the backend through
-relative `/api/...` URLs, which Vite's dev server proxies to `http://127.0.0.1:8000` with the `/api`
-prefix removed (see `vite.config.ts`).
+relative `/api/...` URLs, which Vite's dev server proxies to `http://127.0.0.1:8000` unchanged: the
+backend serves its API under `/api` (see `vite.config.ts`).
 
 This folder's `package.json` is also the project's launcher: `npm install` here sets up the Python
 environments too, and `npm run dev` starts the backend along with the page. See the

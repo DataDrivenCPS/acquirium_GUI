@@ -7,9 +7,8 @@ export default defineConfig({
   plugins: [react()],
   server: { // holds settings for the development server
     proxy: { // lists the request paths Vite should forward instead of handling itself
-      '/api': { // any request starting with /api
+      '/api': { // any request starting with /api, sent on unchanged: the backend serves its API under /api
         target: 'http://127.0.0.1:8000',
-        rewrite: (path) => path.replace(/^\/api/, ''),
       },
     },
   },
