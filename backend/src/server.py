@@ -15,16 +15,34 @@ from src.query_builder import QuerySpec, ResolveRequest, ResultOptions, query_at
 from src.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
 from src.streams import has_streams, live_streams
 
+logger = logging.getLogger(__name__)
+
 # Path to an Acquirium TOML config, relative to the server's working directory (backend/) or absolute.
 CONFIG_ENV_VAR = "ACQUIRIUM_GUI_CONFIG"
 # Used when CONFIG_ENV_VAR is unset and this file exists; otherwise Acquirium's built-in defaults apply.
 LOCAL_CONFIG_FILE = "acquirium.toml"
+# Address of an already running Acquirium server. When set, the GUI attaches to it instead of starting its own,
+# and any config is ignored. The GUI never stops a server it did not start.
+ADDRESS_ENV_VAR = "ACQUIRIUM_GUI_ADDRESS"
 
 # Where the user's settings are kept; tests point this at a temporary file
 SETTINGS_PATH = SETTINGS_FILE
 
 acq = None
 config = None
+attached = False
+
+# Reads the startup source from the environment: (address, config_path). The address wins when both are set.
+def resolve_startup(environ):
+    address = environ.get(ADDRESS_ENV_VAR)
+    if address:
+        if environ.get(CONFIG_ENV_VAR):
+            logger.warning("%s is set, ignoring %s", ADDRESS_ENV_VAR, CONFIG_ENV_VAR)
+        return address, None
+    config_path = environ.get(CONFIG_ENV_VAR)
+    if not config_path and Path(LOCAL_CONFIG_FILE).is_file():
+        config_path = LOCAL_CONFIG_FILE
+    return None, config_path
 
 # Held while settings are written and then put in force, so two requests at once cannot leave the file and the running settings disagreeing
 _settings_lock = threading.Lock()
@@ -40,13 +58,16 @@ def save_settings():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global acq, config
+    global acq, config, attached
     load_settings()
-    config_path = os.environ.get(CONFIG_ENV_VAR)
-    if not config_path and Path(LOCAL_CONFIG_FILE).is_file():
-        config_path = LOCAL_CONFIG_FILE
-    config = load_config(config_path) if config_path else None
-    acq = acquirium_lib.init(config=config['path'] if config else None)
+    address, config_path = resolve_startup(os.environ)
+    if address:
+        config = None
+        acq = acquirium_lib.init(address=address)
+    else:
+        config = load_config(config_path) if config_path else None
+        acq = acquirium_lib.init(config=config['path'] if config else None)
+    attached = bool(address)
     try:
         yield
     finally:
@@ -54,7 +75,11 @@ async def lifespan(app: FastAPI):
             save_settings()
         except OSError:  # a failed write must not stop Acquirium from shutting down
             logging.exception("Could not save settings at shutdown")
+        # Acquirium stops only a server it started, so an attached server keeps running
         acquirium_lib.shutdown()
+        acq = None
+        config = None
+        attached = False
 
 app = FastAPI(lifespan=lifespan)
 
@@ -89,6 +114,7 @@ def runtime_info():
     return {
         "config": str(config['path'].resolve()) if config else None,
         "acquirium_address": acq.address,
+        "mode": "attached" if attached else "managed",
     }
 
 # What the Settings window shows: the values in force, the defaults to reset to, and each value's allowed range
