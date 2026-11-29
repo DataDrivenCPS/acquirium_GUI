@@ -48,7 +48,10 @@ const titleCase = (text: string) => text.replace(/(^|[\s(])([a-z])/g, (_, before
 // In a wide readings table the name starts with the entity the stream belongs to ('Pump 1 | intake in flow
 // rate'). The entity is a name the user knows, so it is kept exactly as it is and only the stream is shortened.
 export const ENTITY_SEPARATOR = ' | '
+// A stream with a unit ends its column name with ' [unit: M3-PER-HR]'; it is shown as ' [M3-PER-HR]' after the stream.
 export function readableStream(name: string): string {
+  const unit = /\s\[unit: ([^\]]+)\]/.exec(name)
+  if (unit) return `${readableStream(name.replace(unit[0], ''))} [${unit[1]}]`
   const bar = name.indexOf(ENTITY_SEPARATOR)
   if (bar >= 0) return `${name.slice(0, bar)}${ENTITY_SEPARATOR}${readableStream(name.slice(bar + ENTITY_SEPARATOR.length))}`
   const own = name.includes('__') ? name.slice(name.indexOf('__') + 2) : name
@@ -63,6 +66,7 @@ const FIXED_HEADERS: Record<string, string> = {
   point_id: 'Stream Identifier',
   value_numeric: 'Value',
   value_text: 'Text Value',
+  unit: 'Unit',
   count: 'Count',
 }
 
@@ -73,4 +77,13 @@ export function readableHeaders(columns: string[]): string[] {
   const summary = (column: string) => /^(\w+)\(value\)$/.exec(column)
   const short = columns.map((column) => FIXED_HEADERS[column] ?? (summary(column) ? titleCase(`${summary(column)![1]} value`) : readableStream(column)))
   return columns.map((column, index) => (short.filter((other) => other === short[index]).length > 1 ? column : short[index]))
+}
+
+// The narrow layout has a text value column for readings that are not numbers (a status such as "on"). When every
+// reading is a number it is empty, so it is left out; it comes back as soon as one reading has text.
+export function withoutEmptyTextValues(columns: string[], rows: (string | null)[][]): { columns: string[]; rows: (string | null)[][] } {
+  const at = columns.indexOf('value_text')
+  if (at < 0 || rows.some((row) => row[at] !== null && row[at] !== '')) return { columns, rows }
+  const keep = (_: unknown, index: number) => index !== at
+  return { columns: columns.filter(keep), rows: rows.map((row) => row.filter(keep)) }
 }

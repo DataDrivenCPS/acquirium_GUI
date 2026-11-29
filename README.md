@@ -86,14 +86,16 @@ values, use the readings view.
    **Data aggregation** panel appears below it. Every stream says which entity it belongs to, so you can tell
    which pump a reading came from: wide columns have the entity on top (`Pump 1`, spanning its streams) and each stream's name under it (`Intake In (Flow Rate)`), and the narrow and
    grouped tables have a column named after the entity step (for example `Pump`).
+   When a stream has a unit, wide columns show it after the stream name (`Intake In (Flow Rate) [M3-PER-HR]`), and the
+   narrow and grouped tables get a **Unit** column. Streams without a unit show nothing extra.
 4. **Shape the readings** in the panel, then press **Apply** to run the query again with your choices:
 
    | Control | What it does |
    | --- | --- |
    | Readings per stream | How many readings to pull for each stream. Blank means 100; the most allowed is 100,000. |
    | Order | *Newest first* (default) keeps the newest readings when there is a limit; *Oldest first* keeps the oldest. |
-   | Layout | *Wide* is one column per stream. *Narrow* is one row per reading (Stream, Stream Identifier, Time, Value). |
-   | Group by | Available once Layout is *Narrow*. *No grouping*, or *Stream* / *Stream Identifier* to get one row per entity and stream. |
+   | Layout | *Wide* is one column per stream. *Narrow* is one row per reading (Stream, Stream Identifier, Time, Value). A Text Value column joins them only when a reading is text (a status such as "on") instead of a number. |
+   | Group by | Shown only once Layout is *Narrow*. *No grouping*, or *Stream* / *Stream Identifier* to get one row per entity and stream. |
    | Summarize with | Appears once you group: count, mean, min, max, sum, first or last of each stream's values. |
 
 5. **Press Back to metadata** to return to the matched streams.

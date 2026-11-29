@@ -1,7 +1,7 @@
 import type { QueryResult } from '../../api/types'
 import { localName, NONE, unitName } from '../../format'
 import DataTable, { type Column } from '../layout/DataTable'
-import { displayTable, ENTITY_SEPARATOR, readableHeaders, readableStream } from './display'
+import { displayTable, ENTITY_SEPARATOR, readableHeaders, readableStream, withoutEmptyTextValues } from './display'
 import ExportButtons from './ExportButtons'
 import type { ExportTable } from './exportTable'
 import ResultOptionsPanel from './ResultOptionsPanel'
@@ -34,7 +34,7 @@ type QueryResultsWindowProps = {
 type ShownTable = { names: string[]; headers: string[]; rows: (string | null)[][] }
 function shownTable(result: QueryResult, ran: ResultOptions): ShownTable {
   const readings = ran.view === 'readings'
-  const shown = readings ? result : displayTable(result)
+  const shown = readings ? withoutEmptyTextValues(result.columns, result.rows) : displayTable(result)
   return {
     names: shown.columns,
     headers: readings ? readableHeaders(shown.columns) : shown.columns,

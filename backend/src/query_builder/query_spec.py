@@ -241,6 +241,22 @@ def _with_labels(calls: list[Call]) -> list[Call]:
             labelled.append(Call("include", ("label",)))
     return labelled
 
+def _with_units(calls: list[Call]) -> list[Call]:
+    """For the readings view: an include("unit") right after each measurement call, so the readings can say what each
+    stream is measured in. "unit" is dropped from the user's own includes for the same reason as "label" above
+    (Acquirium fails on a duplicate column)."""
+    withunits = []
+    for call in calls:
+        if call.method == "include":
+            names = tuple(name for name in call.args if name != "unit")
+            if not names:
+                continue
+            call = Call("include", names, call.kwargs)
+        withunits.append(call)
+        if call.method == "measurement":
+            withunits.append(Call("include", ("unit",)))
+    return withunits
+
 def run_query(acq: Any, spec: QuerySpec) -> dict:
     """Builds the query on acq.query(), runs .metadata() (or pulls the readings for the readings view, see
     ResultOptions and readings.py), and returns {"columns": [...], "rows": [[...], ...] (at most MAX_ROWS, every cell text or
@@ -253,7 +269,8 @@ def run_query(acq: Any, spec: QuerySpec) -> dict:
         raise ValueError("Add at least one step before running the query")
     _check_text(acq, spec)
     _check_entities_exist(acq, spec)
-    calls = _safe_for_acquirium(_with_labels(to_calls(spec)))
+    labelled = _with_labels(to_calls(spec))
+    calls = _safe_for_acquirium(_with_units(labelled) if spec.options.view == "readings" else labelled)
     if not calls:
         raise ValueError("There is nothing to run: add an entity, related or measurement step")
     if spec.options.view == "readings" and not any(isinstance(step, MeasurementStep) for step in spec.steps):

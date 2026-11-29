@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { QueryResult } from '../../../src/api/types'
-import { displayTable, readableHeaders, readableStream, shortName } from '../../../src/components/query/display'
+import { displayTable, readableHeaders, readableStream, shortName, withoutEmptyTextValues } from '../../../src/components/query/display'
 
 const table = (columns: string[], rows: (string | null)[][]): QueryResult => ({
   source: 'live', columns, rows, total_rows: rows.length, truncated: false,
@@ -74,6 +74,11 @@ describe('readableStream', () => {
     expect(readableStream('flow in pipe')).toBe('Flow In (Pipe)')
   })
 
+  it('shows the unit after the stream, whether or not an entity comes first', () => {
+    expect(readableStream('Pump 1 | s223:Pump_data__intake in flow rate [unit: M3-PER-HR]')).toBe('Pump 1 | Intake In (Flow Rate) [M3-PER-HR]')
+    expect(readableStream('flow in pipe [unit: BAR]')).toBe('Flow In (Pipe) [BAR]')
+  })
+
   it('keeps the entity in front of the stream exactly as it is named', () => {
     expect(readableStream('Pump 1 | s223:Pump_data__intake in flow rate')).toBe('Pump 1 | Intake In (Flow Rate)')
     expect(readableStream('p-101, RO feed | flow in pipe')).toBe('p-101, RO feed | Flow In (Pipe)')
@@ -85,6 +90,7 @@ describe('readableHeaders', () => {
     expect(readableHeaders(['time', 'data_alias', 'point_id', 'value_numeric', 'value_text'])).toEqual([
       'Time', 'Stream', 'Stream Identifier', 'Value', 'Text Value',
     ])
+    expect(readableHeaders(['data_alias', 'unit'])).toEqual(['Stream', 'Unit'])
   })
 
   it('names a summary column after its aggregate', () => {
@@ -110,5 +116,22 @@ describe('readableHeaders', () => {
   it('falls back to the whole names when two streams still shorten to the same text', () => {
     const columns = ['x__brine in tds', 'y__brine in tds']
     expect(readableHeaders(columns)).toEqual(columns)
+  })
+})
+
+describe('withoutEmptyTextValues', () => {
+  const columns = ['time', 'value_numeric', 'value_text']
+
+  it('leaves the text value column out when every reading is a number', () => {
+    expect(withoutEmptyTextValues(columns, [['t1', '1.5', null], ['t2', '2', '']])).toEqual({
+      columns: ['time', 'value_numeric'],
+      rows: [['t1', '1.5'], ['t2', '2']],
+    })
+  })
+
+  it('keeps it when a reading has text, and leaves tables without it alone', () => {
+    const rows = [['t1', null, 'on'], ['t2', '2', null]]
+    expect(withoutEmptyTextValues(columns, rows)).toEqual({ columns, rows })
+    expect(withoutEmptyTextValues(['time', 'count'], [['t1', '3']])).toEqual({ columns: ['time', 'count'], rows: [['t1', '3']] })
   })
 })

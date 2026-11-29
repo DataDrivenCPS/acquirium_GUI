@@ -4,6 +4,7 @@ import polars as pl
 import pytest
 from pydantic import ValidationError
 from src.query_builder import QuerySpec, run_query
+from src.query_builder.query_spec import Call, _with_units
 from src.query_builder.shaping import DEFAULT_READINGS_LIMIT, MAX_READINGS_LIMIT, ResultOptions, shape_readings
 
 # Result options shape what a run returns: the metadata table (default) or the readings (timeseries values)
@@ -288,3 +289,46 @@ def test_wide_columns_are_grouped_by_entity():
     result = run_query(acquirium(FakeQuery(narrow=narrow, metadata=metadata)), spec({"view": "readings", "shape": "wide"}))
     assert result["columns"] == ["time", "Pump 1 | a", "Pump 1 | b", "Pump 2 | x", "Pump 2 | y"]
     assert result["rows"] == [["2026-01-01 00:00:00", "1.0", "3.0", "2.0", "4.0"]]
+
+# ---------- units ----------
+
+# the same two pumps, now with the unit of each flow stream in the metadata table
+UNIT_METADATA = PUMP_METADATA.with_columns(pl.Series("Pump_data.unit", ["unit:M3-PER-HR", "unit:BAR"]))
+
+# Asserts that wide column names carry each stream's unit, by its short name
+@pytest.mark.fast
+def test_wide_columns_carry_the_unit():
+    result = run_query(acquirium(pump_query(metadata=UNIT_METADATA)), spec({"view": "readings", "shape": "wide", "order": "asc"}))
+    assert result["columns"] == ["time", "Pump 1 | flow [unit: M3-PER-HR]", "Pump 2 | flow [unit: BAR]"]
+
+# Asserts that a stream with no unit keeps its plain name while the others show theirs
+@pytest.mark.fast
+def test_stream_without_a_unit_keeps_its_plain_name():
+    partial = PUMP_METADATA.with_columns(pl.Series("Pump_data.unit", ["unit:BAR", None]))
+    result = run_query(acquirium(pump_query(metadata=partial)), spec({"view": "readings", "shape": "wide", "order": "asc"}))
+    assert result["columns"] == ["time", "Pump 1 | flow [unit: BAR]", "Pump 2 | flow"]
+
+# Asserts that the narrow layout gets a unit column after the usual ones, and that none appears without units
+@pytest.mark.fast
+def test_narrow_readings_get_a_unit_column_only_when_there_are_units():
+    with_units = run_query(acquirium(pump_query(metadata=UNIT_METADATA)), spec({"view": "readings", "shape": "narrow", "order": "asc"}))
+    assert with_units["columns"] == ["Pump", "data_alias", "point_id", "time", "value_numeric", "value_text", "unit"]
+    assert [row[-1] for row in with_units["rows"]] == ["M3-PER-HR", "BAR"] * 2
+    without = run_query(acquirium(pump_query()), spec({"view": "readings", "shape": "narrow"}))
+    assert "unit" not in without["columns"]
+
+# Asserts that grouping by stream shows the stream's unit beside it without splitting the stream into more rows
+@pytest.mark.fast
+def test_grouped_readings_show_the_unit_beside_the_stream():
+    result = run_query(acquirium(pump_query(metadata=UNIT_METADATA)), spec({"view": "readings", "group_by": ["data_alias"], "aggregate": "mean"}))
+    assert result["columns"] == ["Pump", "data_alias", "unit", "mean(value)"]
+    assert sorted(result["rows"]) == [["Pump 1", "flow", "M3-PER-HR", "2.0"], ["Pump 2", "flow", "BAR", "200.0"]]
+
+# Asserts that the readings view asks Acquirium for each measurement's unit, and never twice
+@pytest.mark.fast
+def test_readings_ask_for_the_unit_after_each_measurement():
+    calls = [Call("entity", ("s223:Pump",)), Call("include", ("label",)), Call("measurement"), Call("include", ("unit", "quantity_kind"))]
+    assert _with_units(calls) == [
+        Call("entity", ("s223:Pump",)), Call("include", ("label",)),
+        Call("measurement"), Call("include", ("unit",)), Call("include", ("quantity_kind",)),
+    ]
