@@ -11,9 +11,11 @@ it alone, from this folder:
 uv run python -m acquirium_gui --port 8000
 ```
 
-This serves the API under `/api` and, when `frontend/dist` exists (`npm run build` in `frontend/`),
-the built page at `/`. Without a build it serves the API only and logs a warning. Run
-`uv run python -m acquirium_gui --help` to see every flag.
+When it is installed from the wheel, the same launcher is the `acquirium-gui` command. Either way it
+serves the API under `/api` and, when the built page exists in `acquirium_gui/web/` (`npm run build` in
+`frontend/` writes it there, and the wheel carries it), the page at `/`. Without a build it serves the API
+only and logs a warning. Run `acquirium-gui --help` (or `uv run python -m acquirium_gui --help`) to see every
+flag.
 
 ## Config
 
@@ -22,9 +24,12 @@ To use an Acquirium server that is already running, pass `--address` (for exampl
 shutdown. `/runtime-info` reports `"mode": "attached"`. Otherwise the backend starts its own server
 (`"mode": "managed"`) and stops it on shutdown, choosing the config like this:
 
-1. `--config`, if given: a path to an Acquirium TOML, absolute or relative to `backend/`.
-2. Otherwise `acquirium.toml` in the working directory (`backend/`), if it exists.
-3. Otherwise Acquirium's built-in defaults (127.0.0.1 on a random port, data in `backend/.acquirium/`).
+1. `--config`, if given: a path to an Acquirium TOML, absolute or relative to the working directory.
+2. Otherwise `acquirium.toml` in the working directory, if it exists.
+3. Otherwise Acquirium's built-in defaults (127.0.0.1 on a random port, data in `.acquirium/` in the working directory).
+
+The working directory is `backend/` when started with npm or `uv run` from here, and wherever you run
+`acquirium-gui` from when it is installed.
 
 `acquirium_gui/config.py` only checks that the file exists, ends in `.toml` and parses; Acquirium reads its
 contents. Don't set Acquirium's `[server] port` to 8000, which this server uses.

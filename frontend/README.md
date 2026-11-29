@@ -10,16 +10,20 @@ environments too, and `npm run dev` starts the backend along with the page. See 
 
 ## Scripts
 
+Run every command from this folder; there is no `package.json` anywhere else.
+
 | Command | What it does |
 | --- | --- |
 | `npm install` | Installs packages, then runs `uv sync` for `../backend` |
 | `npm run dev` | Backend on :8000 and the page on :5173 together; Ctrl+C once stops both |
 | `npm run dev:web` / `npm run dev:api` | Only the page / only the backend |
+| `npm start` | Builds the page, then serves it and the API from the backend alone on :8000 (flags after `--` go to the backend) |
 | `npm test` | Backend (fast), then frontend tests |
 | `npm run test:frontend` | Frontend tests once (Vitest) |
 | `npm run test:watch` | Frontend tests, re-run on every save |
 | `npm run test:backend` | The fast Python tests |
-| `npm run build` | Type-checks the app and the tests (`tsc -b`), then builds `dist/` |
+| `npm run build` | Type-checks the app and the tests (`tsc -b`), then builds the page into `../backend/acquirium_gui/web/` (generated, gitignored) |
+| `npm run build:wheel` | `npm run build`, then builds the installable wheel into `../backend/dist/` |
 | `npm run lint` | oxlint |
 
 `npm run dev` starts Vite with `node node_modules/vite/bin/vite.js` rather than `vite`. On Windows

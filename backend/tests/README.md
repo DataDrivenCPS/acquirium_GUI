@@ -8,8 +8,8 @@ uv run --extra dev python -m pytest -m slow   # integration tests that start rea
 uv run --extra dev python -m pytest           # both
 ```
 
-Tests must run with `backend/` as the working directory via `python -m pytest`, so `src.*` imports
-resolve. The query builder's tests are here too, in `test_query_spec.py`.
+Tests must run with `backend/` as the working directory via `python -m pytest`, so `acquirium_gui.*`
+imports resolve. The query builder's tests are here too, in `test_query_spec.py`.
 
 Our TDD workflow should be:
 - Write failing tests to ensure desired function implementation.
@@ -63,6 +63,15 @@ Make sure your test file names are prefixed with 'test_' so pytest can discover 
   `with`, so the startup code (which would start Acquirium) never runs.
 - `test_live_data.py` (slow) runs a real Acquirium with its system-metrics driver, so the streams and
   drivers routes are checked against live data.
+- `test_cli.py`: the `acquirium-gui` flags (`--address`, `--config`, `--host`, `--port`, `--dist`) and
+  that the old environment variables do nothing. uvicorn is replaced by a fake, so no server starts.
+- `test_static.py`: the production app serves the built page at `/` and the API under `/api`, with one
+  Acquirium start and stop, and still serves the API when there is no built page.
+- `test_packaging.py`: the wheel's settings (hatchling, the `acquirium-gui` command, the built page
+  included although git ignores it, a regular package). It reads `pyproject.toml`; it does not build a wheel.
+- `test_acquirium_columns.py`: Acquirium 0.4.1's `property_id` column becomes the app's `point_id`.
+  `test_streams.py` and `test_streams_query.py` use fake tables in Acquirium's real 0.4.1 shape, so a
+  future rename in Acquirium makes them fail instead of passing on stale fakes.
 
 ## Result options tests
 

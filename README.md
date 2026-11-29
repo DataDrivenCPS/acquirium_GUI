@@ -12,7 +12,40 @@ A web interface for [Acquirium](https://github.com/DataDrivenCPS/acquirium): liv
 Each folder has its own `tests/`. The query builder lives inside the backend, in
 [`backend/acquirium_gui/query_builder/`](backend/acquirium_gui/query_builder/).
 
-## Prerequisites
+## Run it without Node
+
+The finished app is one Python package, `acquirium-gui`, that serves the page and its API from one
+process. Running it needs only Python 3.12 or 3.13: no Node, no npm.
+
+```bash
+pip install acquirium_gui-0.1.0-py3-none-any.whl
+acquirium-gui
+```
+
+Open <http://localhost:8000>. The first start takes about 20 s while it starts Acquirium. Press
+**Ctrl+C** to stop it. `acquirium-gui --help` lists every flag; "Configuring Acquirium" below explains
+them. Two things to know:
+
+- It keeps Acquirium's data in a `.acquirium/` folder, and looks for `acquirium.toml`, in the folder you
+  run it from. Run it from the same folder each time to keep your data.
+- Nothing is published yet, so the wheel is a file you pass around. Build it as described next.
+
+### Build the wheel
+
+For maintainers; this is the only step that needs Node. Every npm command in this repository runs
+from `frontend/`, not from the repository root or `backend/`.
+
+```bash
+cd frontend
+npm install
+npm run build:wheel
+```
+
+This builds the page into `backend/acquirium_gui/web/` (generated, not committed), then builds the
+wheel from `backend/`. The result is `backend/dist/acquirium_gui-0.1.0-py3-none-any.whl`. A wheel
+built without the page step would have no page in it, which is why `build:wheel` runs both.
+
+## Prerequisites for development
 
 - [Node.js](https://nodejs.org) 20.19+ or 22.12+
 - [uv](https://docs.astral.sh/uv/getting-started/installation/), which also installs Python 3.13
@@ -42,6 +75,10 @@ page's `/api/*` requests are proxied to the backend. The backend starts Acquiriu
 requests (about 20 s the first time, a few seconds after that). You can open the page right away:
 until the backend answers, the windows say they're waiting for it to start and the Status dot is
 amber. Once it has answered, a backend that stops answering shows as unreachable (red).
+
+To try the production setup instead, run `npm start` (also from `frontend/`). It builds the page and
+serves it, with the API, from the backend alone at <http://localhost:8000>: the same single process
+the wheel runs, without installing anything. Flags after `--` reach the backend.
 
 Press **Ctrl+C once** to stop both. In PowerShell the prompt can come back a moment before the last
 shutdown lines print; the servers are already stopping, so there's no need to press Ctrl+C again.
@@ -151,13 +188,15 @@ The **Export** buttons above the Query results table save what the table shows a
 
 ## Configuring Acquirium
 
-By default the backend uses `backend/acquirium.toml` if it exists, otherwise Acquirium's built-in
-local defaults, with data stored in `backend/.acquirium/`. To use another config, pass `--config`
-with its path (absolute, or relative to `backend/`). The Status list's Config row shows which one
-was loaded. Anything after `--` in `npm run dev` goes to the backend:
+By default the backend uses `acquirium.toml` in its working folder if it exists, otherwise Acquirium's
+built-in local defaults, with data stored in `.acquirium/` there. The working folder is `backend/` under
+`npm run dev` and `npm start`, and the folder you run `acquirium-gui` from when it is installed. To use
+another config, pass `--config` with its path (absolute, or relative to that folder). The Status list's
+Config row shows which one was loaded. Anything after `--` in `npm run dev` goes to the backend:
 
 ```bash
 npm run dev -- --config /path/to/acquirium.toml
+acquirium-gui --config /path/to/acquirium.toml
 ```
 
 To use an Acquirium server that is already running instead of starting a new one, pass `--address`
@@ -166,11 +205,12 @@ server when it shuts down.
 
 ```bash
 npm run dev -- --address http://127.0.0.1:8765
+acquirium-gui --address http://127.0.0.1:8765
 ```
 
-The same flags work on the launcher itself, run from `backend/`. `--port` (default 8000), `--host`
-(default 127.0.0.1) and `--dist` (the built frontend folder, default `frontend/dist`) are also
-accepted; `uv run python -m acquirium_gui --help` lists them all.
+`--port` (default 8000), `--host` (default 127.0.0.1) and `--dist` (a folder with a built page, default
+the one inside the package) are also accepted; `acquirium-gui --help` lists every flag. From a checkout,
+`uv run python -m acquirium_gui --help` in `backend/` does the same.
 
 The `ACQUIRIUM_GUI_CONFIG` and `ACQUIRIUM_GUI_ADDRESS` environment variables are no longer read.
 Replace them with the flags above.

@@ -40,3 +40,8 @@ def test_acquirium_gui_command_runs_the_launcher():
 @pytest.mark.fast
 def test_python_range_is_unchanged():
     assert PYPROJECT["project"]["requires-python"] == ">=3.12,<3.14"
+
+# A namespace package (no __init__.py) imports but is fragile once installed next to other packages
+@pytest.mark.fast
+def test_acquirium_gui_is_a_regular_package():
+    assert importlib.import_module("acquirium_gui").__file__ is not None
