@@ -110,7 +110,9 @@ class TestWatertapValuesReachTheApi:
         incomplete = [point for point, stream in model_streams.items() if not (stream["label"] and stream["quantity_kind"])]
         assert not incomplete
 
-    # Asserts every model stream has a unit (they all do now)
+    # Asserts every stream that matched a model property (the 32 "wbs:" streams) has a unit. The 14 streams the driver
+    # made for unmatched parquet columns have none, so not every stream does (see
+    # test_source_columns_match_model_properties)
     @pytest.mark.slow
     def test_every_model_stream_has_a_unit(self, streams):
         unitless = [point for point, stream in streams.items() if point.startswith(POINT_PREFIX) and not stream["unit"]]
