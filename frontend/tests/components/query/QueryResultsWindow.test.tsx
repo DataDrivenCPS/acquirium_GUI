@@ -17,7 +17,7 @@ const result: QueryResult = {
 }
 
 // The window shows a metadata table as run with the default options; the rest of its props are not used here
-const show = () =>
+const show = (canViewReadings = true) =>
   render(
     <QueryResultsWindow
       result={result}
@@ -27,7 +27,7 @@ const show = () =>
       onApply={vi.fn()}
       canApply
       onViewReadings={vi.fn()}
-      canViewReadings
+      canViewReadings={canViewReadings}
       onBackToMetadata={vi.fn()}
     />,
   )
@@ -48,5 +48,17 @@ describe('QueryResultsWindow', () => {
   it('shows a dash for a missing unit', () => {
     show()
     expect(screen.getAllByRole('cell', { name: '—' })).toHaveLength(2)
+  })
+
+  it('disables View readings, and says why, when there are no measurements', () => {
+    show(false)
+    const button = screen.getByRole('button', { name: 'View readings' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('title', 'Add a measurements step to see readings')
+  })
+
+  it('enables View readings when there are measurements', () => {
+    show(true)
+    expect(screen.getByRole('button', { name: 'View readings' })).toBeEnabled()
   })
 })
