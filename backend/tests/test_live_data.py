@@ -2,10 +2,10 @@ import socket
 import time
 import pytest
 from fastapi.testclient import TestClient
-from src.server import app
+import acquirium_gui.server as server
+from acquirium_gui.server import app
 from config_stubs import METRICS
 
-CONFIG_ENV = "ACQUIRIUM_GUI_CONFIG"
 # Acquirium's system-metrics driver registers these streams (labels from its source)
 METRIC_LABELS = {"CPU usage", "RAM usage", "RAM used", "Disk usage (root)", "Network bytes sent", "Network bytes received"}
 
@@ -18,7 +18,7 @@ def live_api(tmp_path_factory):
         port = sock.getsockname()[1]
     config_path.write_text(METRICS.format(port=port))
     env = pytest.MonkeyPatch()
-    env.setenv(CONFIG_ENV, str(config_path))
+    env.setattr(server, "startup_options", server.StartupOptions(config=str(config_path)))
     try:
         with TestClient(app=app) as client:
             yield client

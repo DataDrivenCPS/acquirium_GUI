@@ -8,19 +8,37 @@ Normally started with `npm run dev` from `frontend/` (see the [root README](../R
 it alone, from this folder:
 
 ```bash
-uv run uvicorn src.server:app --port 8000
+uv run python -m acquirium_gui --port 8000
 ```
+
+When it is installed from the wheel, the same launcher is the `acquirium-gui` command. Either way it
+serves the API under `/api` and, when the built page exists in `acquirium_gui/web/` (`npm run build` in
+`frontend/` writes it there, and the wheel carries it), the page at `/`. Without a build it serves the API
+only and logs a warning. Run `acquirium-gui --help` (or `uv run python -m acquirium_gui --help`) to see every
+flag.
 
 ## Config
 
-1. `ACQUIRIUM_GUI_CONFIG`, if set: a path to an Acquirium TOML, absolute or relative to `backend/`.
-2. Otherwise `backend/acquirium.toml`, if it exists.
-3. Otherwise Acquirium's built-in defaults (127.0.0.1 on a random port, data in `backend/.acquirium/`).
+To use an Acquirium server that is already running, pass `--address` (for example
+`http://127.0.0.1:8765`). The backend attaches to it, ignores any config, and never stops it on
+shutdown. `/runtime-info` reports `"mode": "attached"`. Otherwise the backend starts its own server
+(`"mode": "managed"`) and stops it on shutdown, choosing the config like this:
 
-`src/config.py` only checks that the file exists, ends in `.toml` and parses; Acquirium reads its
+1. `--config`, if given: a path to an Acquirium TOML, absolute or relative to the working directory.
+2. Otherwise `acquirium.toml` in the working directory, if it exists.
+3. Otherwise Acquirium's built-in defaults (127.0.0.1 on a random port, data in `.acquirium/` in the working directory).
+
+The working directory is `backend/` when started with npm or `uv run` from here, and wherever you run
+`acquirium-gui` from when it is installed.
+
+`acquirium_gui/config.py` only checks that the file exists, ends in `.toml` and parses; Acquirium reads its
 contents. Don't set Acquirium's `[server] port` to 8000, which this server uses.
 
+The old `ACQUIRIUM_GUI_CONFIG` and `ACQUIRIUM_GUI_ADDRESS` environment variables are no longer read.
+
 ## Routes
+
+Paths are shown without the `/api` prefix the launcher adds (`GET /api/streams`, and so on).
 
 | Route | Returns |
 | --- | --- |
@@ -37,16 +55,17 @@ contents. Don't set Acquirium's `[server] port` to 8000, which this server uses.
 | `POST /query/run` | query builder steps run on Acquirium; a sample table if nothing matches and there are no streams. A rejected query is a 400 with `detail`, `candidates` and `text` |
 | `POST /query/streams` | the streams picked in the streams window, as `{points, options}`: their metadata, or with the readings view their readings, shaped like `/query/run`. An empty selection or a point that is not a stream is a 400; a sample table while Acquirium has no streams (metadata view only) |
 
-The query routes delegate to the [`query_builder`](src/query_builder/) package inside `src/`.
+The query routes delegate to the [`query_builder`](acquirium_gui/query_builder/) package inside `acquirium_gui/`.
 
 ## Layout
 
 ```
-src/server.py        app, lifespan (config + Acquirium start/stop) and the routes above, kept thin
-src/config.py        load_config(path) -> {"path": Path}; raises ConfigError
-src/streams.py       live_streams(acq), has_streams(acq)
-src/drivers.py       live_drivers(address): Acquirium's GET /drivers/list (its Python client has no call for it)
-src/sample_data.py   sample rows and live_or_sample()
+acquirium_gui/server.py        app, lifespan (config + Acquirium start/stop) and the routes above, kept thin
+acquirium_gui/config.py        load_config(path) -> {"path": Path}; raises ConfigError
+acquirium_gui/streams.py       live_streams(acq), has_streams(acq)
+acquirium_gui/drivers.py       live_drivers(address): Acquirium's GET /drivers/list (its Python client has no call for it)
+acquirium_gui/sample_data.py   sample rows and live_or_sample()
+acquirium_gui/acquirium_columns.py   with_point_id(table): Acquirium 0.4.1 names the stream identifier property_id, this app point_id
 tests/               see tests/README.md
 ```
 

@@ -3,43 +3,60 @@ import socket
 import tempfile
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import urlsplit
 from fastapi.testclient import TestClient
-from src.config import ConfigError
-import src.settings as settings
-from src.query_builder import QuerySpec, ResolutionError, resolve_text, run_query
-from src.server import app
+from acquirium_gui.config import ConfigError
+import acquirium_gui.settings as settings
+from acquirium_gui.query_builder import QuerySpec, ResolutionError, resolve_text, run_query
+from acquirium_gui.server import app
 from config_stubs import PORTED
 import polars as pl
 import pytest
 # import the module, not `acq`: acq is reassigned in the lifespan
-import src.server as server
+import acquirium_gui.server as server
 
-# Environment variable the launcher uses to hand the server a config path
-CONFIG_ENV = "ACQUIRIUM_GUI_CONFIG"
+# What the launcher (acquirium_gui/__main__.py) hands the server from --config and --address
+def start_with(monkeypatch, **options):
+    monkeypatch.setattr(server, "startup_options", server.StartupOptions(**options))
+
+class FakeCalls(list):
+    """The configs init received (a list, so existing assertions read naturally), plus addresses and shutdown count."""
+    def __init__(self):
+        super().__init__()
+        self.addresses = []
+        self.shutdowns = 0
 
 @pytest.fixture
 def fake_acquirium(monkeypatch):
-    """Records the config passed to acquirium's runtime instead of starting a real server."""
-    calls = []
-    monkeypatch.setattr(server.acquirium_lib, "init", lambda config=None: calls.append(config))
-    monkeypatch.setattr(server.acquirium_lib, "shutdown", lambda: None)
+    """Records what acquirium's runtime is asked to do instead of starting or attaching to a real server."""
+    calls = FakeCalls()
+    def init(config=None, address=None):
+        if address is not None:
+            calls.addresses.append(address)
+        else:
+            calls.append(config)
+        return SimpleNamespace(address=address or "http://127.0.0.1:1")
+    def shutdown():
+        calls.shutdowns += 1
+    monkeypatch.setattr(server.acquirium_lib, "init", init)
+    monkeypatch.setattr(server.acquirium_lib, "shutdown", shutdown)
     return calls
 
-# Asserts that a missing config path in the environment aborts server startup
+# Asserts that a missing config path aborts server startup
 @pytest.mark.fast
 def test_fastapi_startup_bad_config(monkeypatch):
-    monkeypatch.setenv(CONFIG_ENV, "FakeDirectory/missing.toml")
+    start_with(monkeypatch, config="FakeDirectory/missing.toml")
     with pytest.raises(ConfigError, match="The config file specified does not exist."):
         with TestClient(app=app):
             pass
 
-# Asserts that a valid config path in the environment is handed to Acquirium
+# Asserts that a valid config path is handed to Acquirium
 @pytest.mark.fast
 def test_fastapi_startup_with_config(monkeypatch, tmp_path, fake_acquirium):
     config_path = tmp_path / "acquirium.toml"
     config_path.write_text(PORTED.format(port=0))
-    monkeypatch.setenv(CONFIG_ENV, str(config_path))
+    start_with(monkeypatch, config=str(config_path))
     with TestClient(app=app):
         pass
     assert fake_acquirium == [config_path]
@@ -48,7 +65,6 @@ def test_fastapi_startup_with_config(monkeypatch, tmp_path, fake_acquirium):
 @pytest.mark.fast
 def test_fastapi_startup_without_config(monkeypatch, tmp_path, fake_acquirium):
     monkeypatch.chdir(tmp_path)  # an empty working directory has no acquirium.toml to find
-    monkeypatch.delenv(CONFIG_ENV, raising=False)
     with TestClient(app=app):
         pass
     assert fake_acquirium == [None]
@@ -58,10 +74,52 @@ def test_fastapi_startup_without_config(monkeypatch, tmp_path, fake_acquirium):
 def test_fastapi_startup_finds_local_config(monkeypatch, tmp_path, fake_acquirium):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "acquirium.toml").write_text(PORTED.format(port=0))
-    monkeypatch.delenv(CONFIG_ENV, raising=False)
     with TestClient(app=app):
         pass
     assert fake_acquirium == [Path("acquirium.toml")]
+
+# Asserts that an address attaches to that server and never loads a config
+@pytest.mark.fast
+def test_fastapi_startup_with_address(monkeypatch, tmp_path, fake_acquirium):
+    monkeypatch.chdir(tmp_path)
+    start_with(monkeypatch, address="http://127.0.0.1:8765")
+    with TestClient(app=app):
+        pass
+    assert fake_acquirium.addresses == ["http://127.0.0.1:8765"]
+    assert list(fake_acquirium) == []
+
+# Asserts that the address wins over a config path, even a bad one, and that a local acquirium.toml is ignored
+@pytest.mark.fast
+def test_address_wins_over_config(monkeypatch, tmp_path, fake_acquirium):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "acquirium.toml").write_text(PORTED.format(port=0))
+    start_with(monkeypatch, config="FakeDirectory/missing.toml", address="http://127.0.0.1:8765")
+    with TestClient(app=app):
+        pass
+    assert fake_acquirium.addresses == ["http://127.0.0.1:8765"]
+    assert list(fake_acquirium) == []
+
+# Asserts that /runtime-info reports whether the GUI attached to a running server or started its own
+@pytest.mark.fast
+def test_runtime_info_reports_mode(monkeypatch, tmp_path, fake_acquirium):
+    monkeypatch.chdir(tmp_path)
+    start_with(monkeypatch, address="http://127.0.0.1:8765")
+    with TestClient(app=app) as client:
+        info = client.get("/runtime-info").json()
+    assert info["mode"] == "attached" and info["acquirium_address"] == "http://127.0.0.1:8765"
+    start_with(monkeypatch)
+    with TestClient(app=app) as client:
+        assert client.get("/runtime-info").json()["mode"] == "managed"
+
+# Asserts that shutdown runs once and the module globals are cleared when the app stops
+@pytest.mark.fast
+def test_shutdown_clears_globals(monkeypatch, tmp_path, fake_acquirium):
+    monkeypatch.chdir(tmp_path)
+    start_with(monkeypatch, address="http://127.0.0.1:8765")
+    with TestClient(app=app):
+        assert server.acq is not None
+    assert fake_acquirium.shutdowns == 1
+    assert server.acq is None and server.config is None
 
 class TestServerClass:
 
@@ -70,7 +128,7 @@ class TestServerClass:
     @classmethod
     def setup_class(self):
 
-        # hands the server lifespan a valid config path through the environment
+        # hands the server lifespan a valid config path, as the --config flag does
         # On Windows, Acquirium's stopped server can briefly keep its database lock files open
         self.tmp_dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         config_path = Path(self.tmp_dir.name) / "acquirium.toml"
@@ -81,7 +139,7 @@ class TestServerClass:
             self.port = sock.getsockname()[1]
         config_path.write_text(PORTED.format(port=self.port))
         self.env = pytest.MonkeyPatch()
-        self.env.setenv(CONFIG_ENV, str(config_path))
+        self.env.setattr(server, "startup_options", server.StartupOptions(config=str(config_path)))
 
         # Defines the FastAPI TestClient
         self.test_client = TestClient(app=app)

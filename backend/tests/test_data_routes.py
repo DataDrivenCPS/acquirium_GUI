@@ -1,10 +1,10 @@
 from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
-import src.server as server
-from src.query_builder import QuerySpec, ResolutionError
-from src.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS
-from src.server import app
+import acquirium_gui.server as server
+from acquirium_gui.query_builder import QuerySpec, ResolutionError
+from acquirium_gui.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS
+from acquirium_gui.server import app
 from fakes import DRIVER
 
 ACQUIRIUM_ADDRESS = "http://127.0.0.1:9999"

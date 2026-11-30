@@ -3,8 +3,8 @@ import polars as pl
 import pytest
 from acquirium.Client.explore import REGISTRY, Not
 from pydantic import ValidationError
-import src.settings as settings
-from src.query_builder import Call, QuerySpec, ResolutionError, apply_calls, query_attributes, run_query, to_calls, to_python
+import acquirium_gui.settings as settings
+from acquirium_gui.query_builder import Call, QuerySpec, ResolutionError, apply_calls, query_attributes, run_query, to_calls, to_python
 
 
 def spec(*steps):

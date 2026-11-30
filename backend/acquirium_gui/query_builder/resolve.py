@@ -2,7 +2,7 @@
 import re
 from typing import Annotated, Any, Literal, Optional
 from pydantic import BaseModel, StringConstraints
-import src.settings as settings
+import acquirium_gui.settings as settings
 
 Kind = Literal["class", "process", "substance", "quantity_kind", "unit", "any"]
 

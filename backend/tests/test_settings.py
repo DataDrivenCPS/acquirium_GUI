@@ -2,8 +2,8 @@ import json
 import pytest
 from pydantic import ValidationError
 from pydantic import BaseModel, Field
-import src.settings as settings_module
-from src.settings import DEFAULTS, SETTINGS_FILE, Settings, limits, load, save
+import acquirium_gui.settings as settings_module
+from acquirium_gui.settings import DEFAULTS, SETTINGS_FILE, Settings, limits, load, save
 
 # Asserts that the defaults are the values the constants had before they became settings
 @pytest.mark.fast
@@ -62,7 +62,7 @@ def test_save_is_atomic(tmp_path, monkeypatch):
     path = tmp_path / "settings.json"
     save(DEFAULTS, path)
     before = path.read_text()
-    monkeypatch.setattr("src.settings.os.replace", lambda *a: (_ for _ in ()).throw(OSError("disk")))
+    monkeypatch.setattr("acquirium_gui.settings.os.replace", lambda *a: (_ for _ in ()).throw(OSError("disk")))
     with pytest.raises(OSError):
         save(Settings.model_validate({"results": {"max_rows": 5}}), path)
     assert path.read_text() == before

@@ -1,9 +1,12 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
-name = "acquirium-backend"
-version = "0.1.0"
+name = "acquirium-gui"
+version = "1.0.0"
 description = "FastAPI backend for Acquirium GUI"
 readme = "README.md"
-# Capped below 3.14: acquirium's onnxruntime dependency has no 3.14 wheels on macOS
 requires-python = ">=3.12,<3.14"
 
 authors = [
@@ -16,17 +19,20 @@ authors = [
 classifiers = [
     "Programming Language :: Python :: 3",
     "Framework :: FastAPI",
-    "License :: MIT License",
+    "License :: OSI Approved :: MIT License",
 ]
 
 # Track your primary open-source dependencies directly inside the TOML
 dependencies = [
-    # Pinned: 0.3.1 lacks the init()/shutdown() runtime server.py uses; 0.4.1 renamed point_id to property_id
-    "acquirium==0.4.1",
+    "acquirium>=0.4.1",
     "fastapi>=0.141.1",
     "uvicorn>=0.38.0",
     "pydantic>=2.11",
 ]
+
+# `pip install` or `uvx` gives this command; it is the launcher in acquirium_gui/__main__.py
+[project.scripts]
+acquirium-gui = "acquirium_gui.__main__:main"
 
 [project.optional-dependencies]
 # Dependencies specifically for open-source contributors/testing
@@ -35,6 +41,12 @@ dev = [
     "httpx2>=2.13.1",
     "pytest>=9.1.1"
 ]
+
+[tool.hatch.build.targets.wheel]
+packages = ["acquirium_gui"]
+# The built page (npm run build writes it to acquirium_gui/web/) is generated and gitignored, and hatchling
+# leaves gitignored files out of a wheel unless they are named here
+artifacts = ["acquirium_gui/web/**"]
 
 [tool.pytest.ini_options]
 markers = [
