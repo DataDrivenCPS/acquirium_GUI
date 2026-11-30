@@ -1,4 +1,4 @@
-"""Reads the streams (measurement propertys) Acquirium knows about, with each one's newest reading."""
+"""Reads the streams (measurement properties) Acquirium knows about, with each one's newest reading."""
 from typing import Any
 
 # Alias for the measurement node in the streams query; metadata columns are named after it

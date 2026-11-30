@@ -86,7 +86,7 @@ class RelatedStep(_FilteredStep):
     nearest: Optional[bool] = None
 
 class MeasurementStep(_FilteredStep):
-    """Attach measurement propertys: Query.measurement(frm=, alias=, direction=, max_depth=, nearest=, **filters)."""
+    """Attach measurement properties: Query.measurement(frm=, alias=, direction=, max_depth=, nearest=, **filters)."""
     kind: Literal["measurement"]
     frm: Text = None
     alias: NewAlias = None
