@@ -1,4 +1,4 @@
-"""Reads the streams (measurement points) Acquirium knows about, with each one's newest reading."""
+"""Reads the streams (measurement propertys) Acquirium knows about, with each one's newest reading."""
 from typing import Any
 
 # Alias for the measurement node in the streams query; metadata columns are named after it
@@ -16,7 +16,7 @@ def live_streams(acq: Any) -> list[dict]:
     # limit=1 + order="desc" fetches only the newest row of each stream; cast_value="float" puts numeric
     # readings in value_numeric (dataframe() defaults to "str", which leaves them uncast)
     newest = query.dataframe(shape="narrow", limit=1, order="desc", cast_value="float")
-    readings = {row["point_id"]: row for row in newest.to_dicts()}
+    readings = {row["property_id"]: row for row in newest.to_dicts()}
 
     streams = [_stream(row, readings.get(row[POINT])) for row in table.to_dicts()]
     return sorted(streams, key=lambda s: (s["label"] or s["point"]).lower())
@@ -35,5 +35,5 @@ def _stream(row: dict, reading: dict | None) -> dict:
     }
 
 def has_streams(acq: Any) -> bool:
-    """Whether Acquirium has any measurement point at all; one graph query, no readings fetched."""
+    """Whether Acquirium has any measurement property at all; one graph query, no readings fetched."""
     return bool(acq.query().measurement().resolved_nodes(only_data_nodes=True))

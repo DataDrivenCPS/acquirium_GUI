@@ -63,7 +63,7 @@ export function readableStream(name: string): string {
 const FIXED_HEADERS: Record<string, string> = {
   time: 'Time',
   data_alias: 'Stream',
-  point_id: 'Stream Identifier',
+  property_id: 'Stream Identifier',
   value_numeric: 'Value',
   value_text: 'Text Value',
   unit: 'Unit',

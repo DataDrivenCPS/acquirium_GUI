@@ -16,7 +16,7 @@ def spec(options=None, *steps):
 METADATA = pl.DataFrame({"pump": ["a", "b", "c", "d"], "medium": ["water", "brine", "water", "water"]})
 NARROW = pl.DataFrame({
     "data_alias": ["flow", "flow", "temp", "temp"],
-    "point_id": ["ns:flow", "ns:flow", "ns:temp", "ns:temp"],
+    "property_id": ["ns:flow", "ns:flow", "ns:temp", "ns:temp"],
     "time": [datetime(2026, 1, 1, 0), datetime(2026, 1, 1, 1), datetime(2026, 1, 1, 0), datetime(2026, 1, 1, 1)],
     "value_numeric": [1.0, 3.0, 10.0, 20.0],
     "value_text": [None, None, None, None],
@@ -117,7 +117,7 @@ def test_readings_group_by_count():
 # Asserts that readings can only be grouped by the columns of the narrow layout that identify a stream
 @pytest.mark.fast
 def test_readings_group_by_unknown_column_is_rejected():
-    with pytest.raises(ValueError, match="data_alias, point_id"):
+    with pytest.raises(ValueError, match="data_alias, property_id"):
         shape_readings(NARROW, ResultOptions(view="readings", group_by=["time"]))
 
 # Asserts that an empty pull stays an empty table instead of failing on missing columns
@@ -156,7 +156,7 @@ def test_run_query_readings_default_order_is_newest_first():
 @pytest.mark.fast
 def test_run_query_readings_narrow_has_a_row_per_reading():
     result = run_query(acquirium(FakeQuery()), spec({"view": "readings", "shape": "narrow"}))
-    assert result["columns"] == ["data_alias", "point_id", "time", "value_numeric", "value_text"]
+    assert result["columns"] == ["data_alias", "property_id", "time", "value_numeric", "value_text"]
     assert result["total_rows"] == 4
 
 # Asserts that grouping readings works whatever shape was chosen, since only the narrow layout can be grouped
@@ -195,7 +195,7 @@ def test_readings_first_and_last_follow_time_not_pull_order():
 # Two pumps that each have a stream with the same name: without the entity their readings cannot be told apart
 PUMP_NARROW = pl.DataFrame({
     "data_alias": ["flow", "flow", "flow", "flow"],
-    "point_id": ["ns:flow-1", "ns:flow-2", "ns:flow-1", "ns:flow-2"],
+    "property_id": ["ns:flow-1", "ns:flow-2", "ns:flow-1", "ns:flow-2"],
     "time": [datetime(2026, 1, 1, 0), datetime(2026, 1, 1, 0), datetime(2026, 1, 1, 1), datetime(2026, 1, 1, 1)],
     "value_numeric": [1.0, 100.0, 3.0, 300.0],
     "value_text": [None, None, None, None],
@@ -213,7 +213,7 @@ def pump_query(**overrides):
 @pytest.mark.fast
 def test_run_query_narrow_readings_name_their_entity():
     result = run_query(acquirium(pump_query()), spec({"view": "readings", "shape": "narrow", "order": "asc"}))
-    assert result["columns"] == ["Pump", "data_alias", "point_id", "time", "value_numeric", "value_text"]
+    assert result["columns"] == ["Pump", "data_alias", "property_id", "time", "value_numeric", "value_text"]
     assert [row[:3] for row in result["rows"]] == [["Pump 1", "flow", "ns:flow-1"], ["Pump 2", "flow", "ns:flow-2"]] * 2
 
 # Asserts that an entity without a label is shown by its readable identifier instead of being left blank
@@ -241,14 +241,14 @@ def test_run_query_group_by_stream_keeps_entities_apart():
 @pytest.mark.fast
 def test_stream_under_two_entities_appears_for_each():
     shared = PUMP_METADATA.with_columns(pl.Series("Pump_data", ["ns:flow-1", "ns:flow-1"]))
-    narrow = PUMP_NARROW.filter(pl.col("point_id") == "ns:flow-1")
+    narrow = PUMP_NARROW.filter(pl.col("property_id") == "ns:flow-1")
     result = run_query(acquirium(pump_query(narrow=narrow, metadata=shared)), spec({"view": "readings", "shape": "narrow"}))
     assert sorted({row[0] for row in result["rows"]}) == ["Pump 1", "Pump 2"]
     assert result["total_rows"] == 4
 
-# Asserts that two different streams that would get the same wide column name are kept apart by their point id
+# Asserts that two different streams that would get the same wide column name are kept apart by their property id
 @pytest.mark.fast
-def test_wide_columns_with_the_same_name_keep_their_point_id():
+def test_wide_columns_with_the_same_name_keep_their_property_id():
     twins = PUMP_METADATA.with_columns(pl.Series("Pump.label", ["Pump 1", "Pump 1"]))
     result = run_query(acquirium(pump_query(metadata=twins)), spec({"view": "readings", "shape": "wide", "order": "asc"}))
     assert result["columns"] == ["time", "Pump 1 | flow [ns:flow-1]", "Pump 1 | flow [ns:flow-2]"]
@@ -257,7 +257,7 @@ def test_wide_columns_with_the_same_name_keep_their_point_id():
 @pytest.mark.fast
 def test_readings_without_an_entity_step_have_no_entity_columns():
     result = run_query(acquirium(FakeQuery()), spec({"view": "readings", "shape": "narrow"}))
-    assert result["columns"] == ["data_alias", "point_id", "time", "value_numeric", "value_text"]
+    assert result["columns"] == ["data_alias", "property_id", "time", "value_numeric", "value_text"]
 
 # Asserts that a stream is named by its own label, not by the alias of its measurement node, in the wide and narrow layouts
 @pytest.mark.fast
@@ -279,7 +279,7 @@ def test_stream_without_a_label_keeps_its_alias():
 def test_wide_columns_are_grouped_by_entity():
     points = ["ns:a", "ns:x", "ns:b", "ns:y"]  # pump 1 stream a, pump 2 stream x, pump 1 stream b, pump 2 stream y
     narrow = pl.DataFrame({
-        "data_alias": ["Pump_data"] * 4, "point_id": points,
+        "data_alias": ["Pump_data"] * 4, "property_id": points,
         "time": [datetime(2026, 1, 1)] * 4, "value_numeric": [1.0, 2.0, 3.0, 4.0], "value_text": [None] * 4,
     })
     metadata = pl.DataFrame({
@@ -312,7 +312,7 @@ def test_stream_without_a_unit_keeps_its_plain_name():
 @pytest.mark.fast
 def test_narrow_readings_get_a_unit_column_only_when_there_are_units():
     with_units = run_query(acquirium(pump_query(metadata=UNIT_METADATA)), spec({"view": "readings", "shape": "narrow", "order": "asc"}))
-    assert with_units["columns"] == ["Pump", "data_alias", "point_id", "time", "value_numeric", "value_text", "unit"]
+    assert with_units["columns"] == ["Pump", "data_alias", "property_id", "time", "value_numeric", "value_text", "unit"]
     assert [row[-1] for row in with_units["rows"]] == ["M3-PER-HR", "BAR"] * 2
     without = run_query(acquirium(pump_query()), spec({"view": "readings", "shape": "narrow"}))
     assert "unit" not in without["columns"]
