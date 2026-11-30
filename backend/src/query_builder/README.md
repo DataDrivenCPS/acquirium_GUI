@@ -40,8 +40,9 @@ did not match a node.
 
   Readings need a measurement step. Every cell of the answer is text (or null), as before.
   An empty readings pull is never replaced by the metadata sample rows. Checked on the WaterTAP seawater-ro
-  data: grouping by stream and taking the mean gives real numbers, so `value_numeric` is filled for the default
-  `cast_value`.
+  data: grouping by stream and taking the mean gives real numbers. The pull uses `cast_value="float"`: numbers
+  stay in `value_numeric`, which the aggregates work on, and anything that is not a number stays in `value_text`.
+  (`cast_value="str"` would move every number into `value_text`, and every aggregate would come back empty.)
 - **`query_attributes()`**: the attributes steps can filter on, from Acquirium's `REGISTRY`.
 - **Text matching** (`resolve.py`; applies to class text and to filter values Acquirium matches by meaning, not to verbatim attributes like a label): `resolve_text(acq, text, kind)` returns the one node a text
   names, or raises `ResolutionError` carrying the closest candidates (and the text that failed).

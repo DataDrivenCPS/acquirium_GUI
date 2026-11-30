@@ -44,7 +44,7 @@ def _units(metadata: pl.DataFrame, nodes: list[str]) -> dict[str, str]:
 def pull_readings(query: Any, options: ResultOptions) -> pl.DataFrame:
     """The query's readings in the narrow layout, with the entity columns described above in front. Limit and
     order are Acquirium's, per stream."""
-    narrow = query.data(cast_value="str", **readings_arguments(options)).dataframe(shape="narrow")
+    narrow = query.data(cast_value="float", **readings_arguments(options)).dataframe(shape="narrow")
     if narrow.height == 0:
         return narrow
     metadata = query.metadata()

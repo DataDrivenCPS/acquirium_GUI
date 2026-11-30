@@ -4,6 +4,8 @@ Each test is one case, chosen because it could plausibly break the translation o
 Tests marked xfail(strict=True) document a bug that exists today: the test states the behavior we want,
 fails now, and will report an unexpected pass (so the marker can be removed) once the bug is fixed.
 """
+import time
+
 import pytest
 from fastapi.testclient import TestClient
 import src.server as server
@@ -13,7 +15,8 @@ from test_server import wait_for_rows
 # Classes in the WaterTAP graph: "tank" matches 11 entities (the tanks and the chemical additions), "StaticMixer"
 # matches only wbs:static-mixer, and "pump" matches an ASHRAE 223 class and a watr class equally well, so it needs a pick
 TANK, MIXER = "tank", "StaticMixer"
-PUMP_CLASSES = {"http://data.ashrae.org/standard223#Pump", "https://watermetadata.org/ontology/watr#Pump"}
+PUMP_CLASS = "https://watermetadata.org/ontology/watr#Pump"
+PUMP_CLASSES = {"http://data.ashrae.org/standard223#Pump", PUMP_CLASS}
 
 def attr(name, value, exclude=False):
     return {"attr": name, "value": value, "exclude": exclude}
@@ -31,7 +34,7 @@ class TestWatertapQueryCases:
         """The streams are loaded, and `run` posts steps and returns the response without raising on a server error."""
         wait_for_rows(lambda: server.acq.query().measurement().metadata())
         client = TestClient(app=app, raise_server_exceptions=False)  # no `with`: the fixture's server is already running
-        self.run = lambda *steps: client.post("/query/run", json={"steps": list(steps)})
+        self.run = lambda *steps, options=None: client.post("/query/run", json={"steps": list(steps), **({"options": options} if options else {})})
 
     def pairs(self, response, left, right):
         """The (left, right) alias pairs of a run, ignoring row order and the label columns."""
@@ -82,6 +85,29 @@ class TestWatertapQueryCases:
         assert response.status_code == 200
         assert response.json()["total_rows"] > 0  # not vacuous
         assert {row[response.json()["columns"].index("m.label")] for row in response.json()["rows"]} == {"Static Mixer"}
+
+    # Asserts that grouping the readings per stream gives numbers for every aggregate: the stream values arrive as
+    # numbers (not text), so min, max and mean are filled in and min <= mean <= max for each stream
+    @pytest.mark.slow
+    def test_grouped_readings_aggregate_the_numbers(self):
+        steps = [entity(PUMP_CLASS, "p"), {"kind": "measurement", "alias": "s"}]
+        results = {}
+        for aggregate in ("min", "mean", "max"):
+            options = {"view": "readings", "group_by": ["data_alias"], "aggregate": aggregate}
+            deadline = time.time() + 120  # the driver loads readings in the background, after the streams exist
+            while True:
+                response = self.run(*steps, options=options)
+                assert response.status_code == 200, response.text
+                body = response.json()
+                if body["total_rows"] or time.time() > deadline:
+                    break
+                time.sleep(2)
+            results[aggregate] = {row[body["columns"].index("data_alias")]: row[body["columns"].index(f"{aggregate}(value)")]
+                                  for row in body["rows"]}
+        assert results["min"]
+        for stream, low in results["min"].items():
+            assert None not in (low, results["mean"][stream], results["max"][stream]), stream
+            assert float(low) <= float(results["mean"][stream]) <= float(results["max"][stream])
 
     # ---------- steps that cannot work: a clear message, never a crash ----------
 
