@@ -105,6 +105,8 @@
 
   .group-last {
     border-right: 1px solid var(--border);
+  }
+
   /* clickable rows: a hover tint, and a bar on the left of the selected ones (an inset shadow, so no column moves) */
   tr.clickable {
     cursor: pointer;
