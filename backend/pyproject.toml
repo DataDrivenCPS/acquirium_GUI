@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "acquirium-gui"
-version = "0.1.0"
+version = "1.0.0"
 description = "FastAPI backend for Acquirium GUI"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
