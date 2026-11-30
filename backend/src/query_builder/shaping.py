@@ -19,12 +19,12 @@ DEFAULT_READINGS_LIMIT = 100
 MAX_READINGS_LIMIT = 100_000
 
 # Columns of the narrow readings layout that identify a stream; the only ones readings can be grouped by
-STREAM_COLUMNS = ["data_alias", "point_id"]
+STREAM_COLUMNS = ["data_alias", "property_id"]
 # The column of the narrow readings layout that holds the numbers an aggregate works on
 VALUE_COLUMN = "value_numeric"
 # Every column Acquirium's narrow readings layout has. Any other column of a readings table names an entity
 # (the alias of an entity or related step) and holds the label of the entity a stream belongs to.
-NARROW_COLUMNS = ["data_alias", "point_id", "time", VALUE_COLUMN, "value_text"]
+NARROW_COLUMNS = ["data_alias", "property_id", "time", VALUE_COLUMN, "value_text"]
 # The unit of a stream's readings (its short name, 'M3-PER-HR'), in a column of its own after the narrow ones; only
 # there when some stream has a unit. Wide column names carry it as 'stream [unit: M3-PER-HR]'.
 UNIT_COLUMN = "unit"
@@ -90,8 +90,8 @@ def entity_columns(table: pl.DataFrame) -> list[str]:
 
 def widen(table: pl.DataFrame, order: str) -> pl.DataFrame:
     """Narrow readings as one column per stream: 'time' and then 'Pump 1 | intake in flow rate', the columns of
-    one entity together and sorted by entity and then stream. A stream with no entity keeps its plain name. If two streams would get the same name (one point under two entities with
-    the same label), their point_id is added so no reading is dropped."""
+    one entity together and sorted by entity and then stream. A stream with no entity keeps its plain name. If two streams would get the same name (one property under two entities with
+    the same label), their property_id is added so no reading is dropped."""
     entities = entity_columns(table)
     owner = pl.concat_list([pl.col(column) for column in entities]).list.drop_nulls().list.join(", ").fill_null("") if entities else pl.lit("")
     stream = pl.col("data_alias")
@@ -105,10 +105,10 @@ def widen(table: pl.DataFrame, order: str) -> pl.DataFrame:
         .otherwise(stream)
         .alias("_column")
     )
-    clashing = keyed.group_by("_column").agg(pl.col("point_id").n_unique().alias("points")).filter(pl.col("points") > 1)["_column"]
+    clashing = keyed.group_by("_column").agg(pl.col("property_id").n_unique().alias("properties")).filter(pl.col("properties") > 1)["_column"]
     keyed = keyed.with_columns(
         pl.when(pl.col("_column").is_in(clashing))
-        .then(pl.concat_str([pl.col("_column"), pl.lit(" ["), pl.col("point_id"), pl.lit("]")]))
+        .then(pl.concat_str([pl.col("_column"), pl.lit(" ["), pl.col("property_id"), pl.lit("]")]))
         .otherwise(pl.col("_column"))
         .alias("_column"),
         pl.coalesce(pl.col(VALUE_COLUMN).cast(pl.String), pl.col("value_text")).alias("_value"),

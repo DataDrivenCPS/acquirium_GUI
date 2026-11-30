@@ -14,7 +14,7 @@ const COLUMNS: Column<Stream>[] = [
   { header: 'Latest reading (local time)', cell: (s) => formatTime(s.latest_time) },
   { header: 'Quantity kind', cell: (s) => <abbr title={s.quantity_kind ?? undefined}>{localName(s.quantity_kind)}</abbr> },
   { header: 'Source', cell: (s) => s.data_source ?? NONE },
-  { header: 'Point', cell: (s) => <code>{s.point}</code> },
+  { header: 'Property', cell: (s) => <code>{s.point}</code> },
 ]
 
 // Every stream Acquirium records, with its newest reading, refreshed every few seconds

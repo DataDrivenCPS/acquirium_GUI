@@ -87,7 +87,7 @@ describe('readableStream', () => {
 
 describe('readableHeaders', () => {
   it('names the fixed columns in plain words', () => {
-    expect(readableHeaders(['time', 'data_alias', 'point_id', 'value_numeric', 'value_text'])).toEqual([
+    expect(readableHeaders(['time', 'data_alias', 'property_id', 'value_numeric', 'value_text'])).toEqual([
       'Time', 'Stream', 'Stream Identifier', 'Value', 'Text Value',
     ])
     expect(readableHeaders(['data_alias', 'unit'])).toEqual(['Stream', 'Unit'])

@@ -30,7 +30,7 @@ interval = 1
 """
 
 # Format with a free port and the path of an Acquirium checkout ({acq_repo}).
-# Replays the WaterTAP seawater-ro parquet files onto the 32 mapped streams.
+# Replays the WaterTAP seawater-ro parquet files onto the streams of the packaged seawater-ro model (46 streams, 32 of them fed by the files).
 # Paths are absolute so the working directory does not matter.
 WATERTAP_PARQUET = """
 [server]
@@ -48,6 +48,6 @@ format                 = "wide"
 time_col               = "timestamp"
 source_id              = "watertap-seawater-ro"
 watertap_mapping_path  = "{acq_repo}/deployments/WATERTAP/models/seawater-ro/watertap-mapping.json"
-watertap_graph_path    = "{acq_repo}/deployments/WATERTAP/models/seawater-ro/model.ttl"
+watertap_graph_path    = "{acq_repo}/src/acquirium/examples/seawater_ro/model.ttl"
 watertap_insert_graph  = true
 """

@@ -52,7 +52,7 @@ If either side fails to start, the other is stopped too.
 A grid of plain data windows. Click a window's title to collapse it to its title bar, and click
 again to expand it.
 
-- **Streams**: every stream (measurement point) Acquirium records, with its newest reading, unit,
+- **Streams**: every stream (measurement property) Acquirium records, with its newest reading, unit,
   quantity kind and source. Refreshes every 3 seconds; the filter box narrows the list.
 - **Graph** (right of Streams): a placeholder; nothing is plotted yet.
 - **Query builder** and **Query results**: build an Acquirium query step by step (entity, related

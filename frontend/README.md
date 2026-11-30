@@ -133,7 +133,7 @@ How the readings view and its aggregation panel are covered (see the root README
 | `readableStream`: drops the node part ... keeps acronyms | A label with no where and what keeps only its own words, and `PXR` and `RO` stay as written. |
 | `readableStream`: still shortens a label that has no node part | A label without the double underscore is still reshaped. |
 | `readableStream`: keeps the entity in front of the stream exactly as it is named | `Pump 1 \| ...__intake in flow rate` becomes `Pump 1 \| Intake In (Flow Rate)`; the entity is never shortened or recapitalized. |
-| `readableHeaders`: names the fixed columns in plain words | `time`, `data_alias`, `point_id`, `value_numeric` and `value_text` get plain names. |
+| `readableHeaders`: names the fixed columns in plain words | `time`, `data_alias`, `property_id`, `value_numeric` and `value_text` get plain names. |
 | `readableHeaders`: names a summary column after its aggregate | `mean(value)` becomes `Mean Value`, and `count` becomes `Count`. |
 | `readableHeaders`: shortens the stream columns | Stream columns are shortened while Time stays. |
 | `readableHeaders`: tells a stream going in from one coming out of the same thing | `brine in` and `brine out` stay different headers. |

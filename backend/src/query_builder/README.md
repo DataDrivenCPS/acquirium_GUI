@@ -20,19 +20,19 @@ did not match a node.
   | `limit` | readings per stream (100 when unset, at most 100,000) |
   | `order` | `desc` (default) is newest first, so a limit keeps the newest readings |
   | `shape` | `wide` (a column per entity and stream) or `narrow` (a row per reading) |
-  | `group_by` | `data_alias` or `point_id`; one row per entity and stream, aggregating `value_numeric` |
+  | `group_by` | `data_alias` or `property_id`; one row per entity and stream, aggregating `value_numeric` |
   | `aggregate` | `count`, `mean`, `min`, `max`, `sum`, `first`, `last` (`first`/`last` follow time) |
 
   Grouping and the wide layout are polars calls after the pull (Acquirium only limits and orders); the pull is
   always narrow, and a grouped run ignores `shape`.
 
-  **Which entity a reading belongs to.** Acquirium's readings name a stream (`data_alias`, `point_id`) but not
+  **Which entity a reading belongs to.** Acquirium's readings name a stream (`data_alias`, `property_id`) but not
   the entity it hangs off. The metadata table does: each row pairs the entities of a match with the measurement
   point. `pull_readings` finds the measurement columns of that table (the ones whose values are the readings'
-  points), takes every other node column as an entity step, and joins on the point. The readings get one column
+  properties), takes every other node column as an entity step, and joins on the property. The readings get one column
   per entity step, named by the step's alias, holding the entity's label (the metadata table's `<alias>.label`,
   else its identifier). A stream under several entities gets a row for each. Wide columns are named
-  `<entity> | <stream>` and sorted by entity, then stream, so an entity's columns sit together (with the point id added only if two streams would otherwise share a name), and grouping
+  `<entity> | <stream>` and sorted by entity, then stream, so an entity's columns sit together (with the property id added only if two streams would otherwise share a name), and grouping
   adds the entity columns to the group keys. A query with no entity step
   (only measurements) has no entity columns. The stream itself is named by its own label
   (the metadata table's `<alias>.label` of the measurement node, e.g. `intake in flow rate`), because Acquirium's
@@ -54,7 +54,7 @@ did not match a node.
 | --- | --- | --- |
 | `entity` | `.entity(cls, uri=, alias=, **filters)` | `cls`, `uri`, `alias` |
 | `related` | `.related(cls, uri=, alias=, frm=, via=, direction=, max_depth=, nearest=, **filters)` | from an earlier alias to related things |
-| `measurement` | `.measurement(frm=, alias=, direction=, max_depth=, nearest=, **filters)` | measurement points; all streams if it's the first step |
+| `measurement` | `.measurement(frm=, alias=, direction=, max_depth=, nearest=, **filters)` | measurement propertys; all streams if it's the first step |
 | `where` | `.where(target, **filters)` | at least one filter |
 | `include` | `.include(*names, of=, required=)` | extra output columns (no button in the page yet) |
 | `refocus` | `.refocus(alias)` | point the query at an existing alias |
