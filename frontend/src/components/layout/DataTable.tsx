@@ -37,8 +37,17 @@ function runsOf<Row>(columns: Column<Row>[]) {
 function DataTable<Row>({ columns, rows, rowKey, empty, onRowClick, selected }: DataTableProps<Row>) {
   if (rows.length === 0) return <p className="muted">{empty}</p>
   const grouped = columns.some((column) => column.group !== undefined)
+  // the first and last column of each group, so the lines beside the group heading carry on down the rows and
+  // keep one group's measurements apart from the next group's
+  const edges = new Map<Column<Row>, string>()
+  for (const run of runsOf(columns)) {
+    if (run.group === undefined) continue
+    edges.set(run.columns[0], 'group-first')
+    edges.set(run.columns[run.columns.length - 1], run.columns.length === 1 ? 'group-first group-last' : 'group-last')
+  }
+  const classes = (column: Column<Row>) => [column.numeric ? 'numeric' : '', edges.get(column) ?? ''].filter(Boolean).join(' ') || undefined
   const header = (column: Column<Row>, key: string, rowSpan?: number) => (
-    <th key={key} title={column.title} rowSpan={rowSpan} className={column.numeric ? 'numeric' : undefined}>
+    <th key={key} title={column.title} rowSpan={rowSpan} className={classes(column)}>
       {column.header}
     </th>
   )
@@ -81,7 +90,7 @@ function DataTable<Row>({ columns, rows, rowKey, empty, onRowClick, selected }: 
             })}
           >
             {columns.map((column, i) => (
-              <td key={i} className={column.numeric ? 'numeric' : undefined}>
+              <td key={i} className={classes(column)}>
                 {column.cell(row)}
               </td>
             ))}

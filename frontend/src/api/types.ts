@@ -36,7 +36,7 @@ export type RuntimeInfo = {
 // backend sends while Acquirium has no live data (the page flags those)
 export type Source = 'live' | 'sample'
 
-// One stream (measurement point) with its newest reading
+// One stream (measurement property) with its newest reading
 export type Stream = {
   point: string // short URI, e.g. 'ns1:cpu_percent'
   label: string | null

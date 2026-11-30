@@ -19,12 +19,16 @@ DEFAULT_READINGS_LIMIT = 100
 MAX_READINGS_LIMIT = 100_000
 
 # Columns of the narrow readings layout that identify a stream; the only ones readings can be grouped by
-STREAM_COLUMNS = ["data_alias", "point_id"]
+STREAM_COLUMNS = ["data_alias", "property_id"]
 # The column of the narrow readings layout that holds the numbers an aggregate works on
 VALUE_COLUMN = "value_numeric"
 # Every column Acquirium's narrow readings layout has. Any other column of a readings table names an entity
 # (the alias of an entity or related step) and holds the label of the entity a stream belongs to.
-NARROW_COLUMNS = ["data_alias", "point_id", "time", VALUE_COLUMN, "value_text"]
+NARROW_COLUMNS = ["data_alias", "property_id", "time", VALUE_COLUMN, "value_text"]
+# The unit of a stream's readings (its short name, 'M3-PER-HR'), in a column of its own after the narrow ones; only
+# there when some stream has a unit. Wide column names carry it as 'stream [unit: M3-PER-HR]'.
+UNIT_COLUMN = "unit"
+UNIT_MARK = " [unit: {}]"
 # Between the entities and the stream in a wide column name: 'Pump 1 | intake in flow rate'
 ENTITY_SEPARATOR = " | "
 
@@ -82,24 +86,29 @@ def _check_columns(names: list[str], allowed: list[str]) -> None:
 
 def entity_columns(table: pl.DataFrame) -> list[str]:
     """The columns of a readings table that name entities: everything the narrow layout does not have."""
-    return [column for column in table.columns if column not in NARROW_COLUMNS]
+    return [column for column in table.columns if column not in NARROW_COLUMNS and column != UNIT_COLUMN]
 
 def widen(table: pl.DataFrame, order: str) -> pl.DataFrame:
     """Narrow readings as one column per stream: 'time' and then 'Pump 1 | intake in flow rate', the columns of
-    one entity together and sorted by entity and then stream. A stream with no entity keeps its plain name. If two streams would get the same name (one point under two entities with
-    the same label), their point_id is added so no reading is dropped."""
+    one entity together and sorted by entity and then stream. A stream with no entity keeps its plain name. If two streams would get the same name (one property under two entities with
+    the same label), their property_id is added so no reading is dropped."""
     entities = entity_columns(table)
     owner = pl.concat_list([pl.col(column) for column in entities]).list.drop_nulls().list.join(", ").fill_null("") if entities else pl.lit("")
+    stream = pl.col("data_alias")
+    if UNIT_COLUMN in table.columns:  # 'intake in flow rate [unit: M3-PER-HR]'; a stream with no unit keeps its plain name
+        stream = pl.when(pl.col(UNIT_COLUMN).is_null()).then(stream).otherwise(
+            pl.concat_str([stream, pl.lit(UNIT_MARK.split("{}")[0]), pl.col(UNIT_COLUMN), pl.lit("]")])
+        )
     keyed = table.with_columns(owner.alias("_owner")).with_columns(
         pl.when(pl.col("_owner") != "")
-        .then(pl.concat_str([pl.col("_owner"), pl.lit(ENTITY_SEPARATOR), pl.col("data_alias")]))
-        .otherwise(pl.col("data_alias"))
+        .then(pl.concat_str([pl.col("_owner"), pl.lit(ENTITY_SEPARATOR), stream]))
+        .otherwise(stream)
         .alias("_column")
     )
-    clashing = keyed.group_by("_column").agg(pl.col("point_id").n_unique().alias("points")).filter(pl.col("points") > 1)["_column"]
+    clashing = keyed.group_by("_column").agg(pl.col("property_id").n_unique().alias("properties")).filter(pl.col("properties") > 1)["_column"]
     keyed = keyed.with_columns(
         pl.when(pl.col("_column").is_in(clashing))
-        .then(pl.concat_str([pl.col("_column"), pl.lit(" ["), pl.col("point_id"), pl.lit("]")]))
+        .then(pl.concat_str([pl.col("_column"), pl.lit(" ["), pl.col("property_id"), pl.lit("]")]))
         .otherwise(pl.col("_column"))
         .alias("_column"),
         pl.coalesce(pl.col(VALUE_COLUMN).cast(pl.String), pl.col("value_text")).alias("_value"),
@@ -134,5 +143,6 @@ def shape_readings(table: pl.DataFrame, options: ResultOptions) -> pl.DataFrame:
     }
     # oldest to newest, so "first" and "last" mean earliest and latest in time whatever order was pulled
     chronological = table.sort("time", maintain_order=True)
-    keys = [*entity_columns(table), *options.group_by]
+    # a stream has one unit, so it is no reason for another row; it is only shown beside its stream
+    keys = [*entity_columns(table), *options.group_by, *([UNIT_COLUMN] if UNIT_COLUMN in table.columns and "data_alias" in options.group_by else [])]
     return chronological.group_by(keys, maintain_order=True).agg(aggregates[options.aggregate].alias(name))

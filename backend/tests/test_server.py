@@ -198,12 +198,12 @@ class TestWatertapServer:
         assert response.status_code == 200
         assert response.json() == {"ok": True}
 
-    # Asserts the parquet driver loaded the 32 WaterTAP streams with their metadata
+    # Asserts the server holds the 46 streams of the WaterTAP model (32 of them with data) with their metadata
     @pytest.mark.slow
     def test_watertap_streams_are_loaded(self, watertap_server):
         df = wait_for_rows(
             lambda: server.acq.query().measurement(alias="streams").include("all").metadata())
-        assert df.height == 32
+        assert df.height == 46
         for column in ("streams.label", "streams.medium", "streams.quantity_kind", "streams.unit"):
             assert column in df.columns
 
@@ -325,4 +325,4 @@ class TestWatertapServer:
         wait_for_rows(lambda: server.acq.query().measurement().metadata())
         result = run_query(server.acq, QuerySpec.model_validate({"steps": [{"kind": "entity", "cls": "StaticMixer", "alias": "m"}]}))
         assert result["columns"] == ["m", "m.label"]
-        assert ["wbs:co2-addition", "CO2 Addition"] in result["rows"]
+        assert result["rows"] == [["wbs:static-mixer", "Static Mixer"]]
