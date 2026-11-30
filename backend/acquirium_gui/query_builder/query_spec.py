@@ -9,12 +9,10 @@ from dataclasses import dataclass, field
 from typing import Annotated, Any, Literal, Optional, Union
 from acquirium.Client.explore import REGISTRY, Not
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, field_validator
+import acquirium_gui.settings as settings
 from acquirium_gui.query_builder.resolve import resolve_text
 from acquirium_gui.query_builder.readings import pull_readings
 from acquirium_gui.query_builder.shaping import ResultOptions, shape_readings
-
-# Most rows a query run should send back; the rest are counted but left out
-MAX_ROWS = 1000
 
 def _blank_to_none(value: Any) -> Any:
     """Trims text and treats blank text as "not set", so the frontend can send its form fields as-is."""
@@ -86,7 +84,7 @@ class RelatedStep(_FilteredStep):
     nearest: Optional[bool] = None
 
 class MeasurementStep(_FilteredStep):
-    """Attach measurement points: Query.measurement(frm=, alias=, direction=, max_depth=, nearest=, **filters)."""
+    """Attach measurement properties: Query.measurement(frm=, alias=, direction=, max_depth=, nearest=, **filters)."""
     kind: Literal["measurement"]
     frm: Text = None
     alias: NewAlias = None
@@ -241,9 +239,25 @@ def _with_labels(calls: list[Call]) -> list[Call]:
             labelled.append(Call("include", ("label",)))
     return labelled
 
+def _with_units(calls: list[Call]) -> list[Call]:
+    """For the readings view: an include("unit") right after each measurement call, so the readings can say what each
+    stream is measured in. "unit" is dropped from the user's own includes for the same reason as "label" above
+    (Acquirium fails on a duplicate column)."""
+    withunits = []
+    for call in calls:
+        if call.method == "include":
+            names = tuple(name for name in call.args if name != "unit")
+            if not names:
+                continue
+            call = Call("include", names, call.kwargs)
+        withunits.append(call)
+        if call.method == "measurement":
+            withunits.append(Call("include", ("unit",)))
+    return withunits
+
 def run_query(acq: Any, spec: QuerySpec) -> dict:
     """Builds the query on acq.query(), runs .metadata() (or pulls the readings for the readings view, see
-    ResultOptions and readings.py), and returns {"columns": [...], "rows": [[...], ...] (at most MAX_ROWS, every cell text or
+    ResultOptions and readings.py), and returns {"columns": [...], "rows": [[...], ...] (at most the max_rows setting, every cell text or
     None), "total_rows": int, "truncated": bool}.
 
     Raises ValueError for an empty spec, ResolutionError (a ValueError) for class text or a filter value
@@ -253,7 +267,8 @@ def run_query(acq: Any, spec: QuerySpec) -> dict:
         raise ValueError("Add at least one step before running the query")
     _check_text(acq, spec)
     _check_entities_exist(acq, spec)
-    calls = _safe_for_acquirium(_with_labels(to_calls(spec)))
+    labelled = _with_labels(to_calls(spec))
+    calls = _safe_for_acquirium(_with_units(labelled) if spec.options.view == "readings" else labelled)
     if not calls:
         raise ValueError("There is nothing to run: add an entity, related or measurement step")
     if spec.options.view == "readings" and not any(isinstance(step, MeasurementStep) for step in spec.steps):
@@ -266,12 +281,13 @@ def run_query(acq: Any, spec: QuerySpec) -> dict:
     return table_result(table)
 
 def table_result(table: Any) -> dict:
-    """A table as the page receives it: its columns, at most MAX_ROWS rows (every cell text or None), the full row count and whether rows were cut."""
+    """A table as the page receives it: its columns, at most the max_rows setting's rows (every cell text or None), the full row count and whether rows were cut."""
+    max_rows = settings.get().results.max_rows
     return {
         "columns": table.columns,
-        "rows": [[None if cell is None else str(cell) for cell in row] for row in table.head(MAX_ROWS).rows()],
+        "rows": [[None if cell is None else str(cell) for cell in row] for row in table.head(max_rows).rows()],
         "total_rows": table.height,
-        "truncated": table.height > MAX_ROWS,
+        "truncated": table.height > max_rows,
     }
 
 def _format_call(call: Call) -> str:

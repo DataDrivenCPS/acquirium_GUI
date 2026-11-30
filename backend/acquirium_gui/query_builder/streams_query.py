@@ -36,5 +36,5 @@ def run_streams(acq: Any, points: list[str], options: ResultOptions) -> dict:
     if options.view == "metadata":
         return table_result(metadata)
     pulled = pull_readings(acq.query().measurement(alias=POINT), options)
-    chosen = pulled.filter(pl.col("point_id").is_in(points)) if "point_id" in pulled.columns else pulled.clear()
+    chosen = pulled.filter(pl.col("property_id").is_in(points)) if "property_id" in pulled.columns else pulled.clear()
     return table_result(shape_readings(chosen, options))

@@ -234,3 +234,5 @@ backend/acquirium_gui/static/
 backend/acquirium_gui/web/
 
 .DS_Store
+# User settings written by the Settings window
+backend/settings.json

@@ -33,7 +33,7 @@ class FakeStreamQuery:
 def fake_acq(query):
     return SimpleNamespace(query=lambda: query)
 
-# Metadata in the shape Acquirium 0.4.0a8 returns for measurement(alias="point").include(...)
+# Metadata in the shape Acquirium 0.4.1 returns for measurement(alias="point").include(...)
 METADATA = pl.DataFrame({
     "point": ["ns1:cpu_percent", "ns1:pump_state", "ns1:spare"],
     "point.label": ["CPU usage", "Pump state", None],

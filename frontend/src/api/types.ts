@@ -36,7 +36,7 @@ export type RuntimeInfo = {
 // backend sends while Acquirium has no live data (the page flags those)
 export type Source = 'live' | 'sample'
 
-// One stream (measurement point) with its newest reading
+// One stream (measurement property) with its newest reading
 export type Stream = {
   point: string // short URI, e.g. 'ns1:cpu_percent'
   label: string | null
@@ -143,4 +143,18 @@ export type ResultOptions = {
   shape: 'wide' | 'narrow' // readings only; wide = one column per stream
   group_by: string // readings only
   aggregate: Aggregate // used only when group_by is set
+}
+
+// ---------- settings ----------
+// The values behind the Settings window, grouped the way the window groups them (GET/PUT /settings).
+export type Settings = {
+  resolution: { min_score: number; margin: number; candidate_count: number }
+  results: { max_rows: number }
+}
+export type SettingsRange = { min: number; max: number }
+// What GET /settings answers: the values in force, the defaults to reset to, and the range each value accepts
+export type SettingsPayload = {
+  values: Settings
+  defaults: Settings
+  limits: { [Group in keyof Settings]: { [Name in keyof Settings[Group]]: SettingsRange } }
 }

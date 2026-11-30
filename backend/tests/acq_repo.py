@@ -4,12 +4,12 @@ from pathlib import Path, PurePath
 
 from config_stubs import WATERTAP_PARQUET
 
-DEFAULT_ACQ_REPO = Path.home() / "Documents/Mines/Fall2026/acquirium"
+DEFAULT_ACQ_REPO = Path.home() / "Documents/Mines/Fall2026/CSCI370/acquirium"
 
 # Files the WaterTAP parquet driver needs, relative to the checkout root
 WATERTAP_REQUIRED_FILES = [
     "deployments/WATERTAP/scripts/parquet_driver.py",
-    "deployments/WATERTAP/models/seawater-ro/model.ttl",
+    "src/acquirium/examples/seawater_ro/model.ttl",
     "deployments/WATERTAP/models/seawater-ro/watertap-mapping.json",
 ]
 # Folder that must hold at least one .parquet file, relative to the checkout root

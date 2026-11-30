@@ -11,7 +11,7 @@ export const READINGS_OPTIONS: ResultOptions = { ...DEFAULT_OPTIONS, view: 'read
 export type GroupChoice = { value: string; label: string }
 export const READINGS_GROUPS: GroupChoice[] = [
   { value: 'data_alias', label: 'Stream' },
-  { value: 'point_id', label: 'Stream identifier' },
+  { value: 'property_id', label: 'Stream identifier' },
 ]
 
 export const AGGREGATES: Aggregate[] = ['count', 'mean', 'min', 'max', 'sum', 'first', 'last']

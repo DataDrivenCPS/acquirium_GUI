@@ -7,7 +7,8 @@ from types import SimpleNamespace
 from urllib.parse import urlsplit
 from fastapi.testclient import TestClient
 from acquirium_gui.config import ConfigError
-from acquirium_gui.query_builder import MAX_ROWS, RESOLVE_MIN_SCORE, QuerySpec, ResolutionError, resolve_text, run_query
+import acquirium_gui.settings as settings
+from acquirium_gui.query_builder import QuerySpec, ResolutionError, resolve_text, run_query
 from acquirium_gui.server import app
 from config_stubs import PORTED
 import polars as pl
@@ -255,12 +256,12 @@ class TestWatertapServer:
         assert response.status_code == 200
         assert response.json() == {"ok": True}
 
-    # Asserts the parquet driver loaded the 32 WaterTAP streams with their metadata
+    # Asserts the server holds the 46 streams of the WaterTAP model (32 of them with data) with their metadata
     @pytest.mark.slow
     def test_watertap_streams_are_loaded(self, watertap_server):
         df = wait_for_rows(
             lambda: server.acq.query().measurement(alias="streams").include("all").metadata())
-        assert df.height == 32
+        assert df.height == 46
         for column in ("streams.label", "streams.medium", "streams.quantity_kind", "streams.unit"):
             assert column in df.columns
 
@@ -342,7 +343,7 @@ class TestWatertapServer:
         result = run_query(server.acq, steps)
         assert result["total_rows"] > 0
         assert "point" in result["columns"]
-        assert len(result["rows"]) == min(result["total_rows"], MAX_ROWS)
+        assert len(result["rows"]) == min(result["total_rows"], settings.get().results.max_rows)
         assert json.loads(json.dumps(result)) == result
 
     # Asserts that real text matching on the WaterTAP graph returns a confident class, and a nonsense text
@@ -351,7 +352,7 @@ class TestWatertapServer:
     def test_resolve_text_on_watertap_graph(self, watertap_server):
         wait_for_rows(lambda: server.acq.query().measurement().metadata())
         found = resolve_text(server.acq, "tank", "class")
-        assert found["uri"] and found["score"] >= RESOLVE_MIN_SCORE
+        assert found["uri"] and found["score"] >= settings.get().resolution.min_score
         with pytest.raises(ResolutionError) as error:
             resolve_text(server.acq, "qzxjv wkplm", "class")
         assert all(set(c) == {"uri", "label", "score", "source"} for c in error.value.candidates)
@@ -382,4 +383,4 @@ class TestWatertapServer:
         wait_for_rows(lambda: server.acq.query().measurement().metadata())
         result = run_query(server.acq, QuerySpec.model_validate({"steps": [{"kind": "entity", "cls": "StaticMixer", "alias": "m"}]}))
         assert result["columns"] == ["m", "m.label"]
-        assert ["wbs:co2-addition", "CO2 Addition"] in result["rows"]
+        assert result["rows"] == [["wbs:static-mixer", "Static Mixer"]]

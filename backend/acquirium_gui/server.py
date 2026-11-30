@@ -1,4 +1,5 @@
 import logging
+import threading
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,6 +10,8 @@ from pydantic import BaseModel
 import acquirium as acquirium_lib
 from acquirium_gui.config import load_config
 from acquirium_gui.drivers import live_drivers
+import acquirium_gui.settings as settings_store
+from acquirium_gui.settings import SETTINGS_FILE, Settings
 from acquirium_gui.query_builder import QuerySpec, ResolveRequest, ResultOptions, query_attributes, resolve_text, run_query, run_streams, to_python
 from acquirium_gui.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
 from acquirium_gui.streams import has_streams, live_streams
@@ -41,13 +44,29 @@ def resolve_startup(options: StartupOptions):
         config_path = LOCAL_CONFIG_FILE
     return None, config_path
 
+# Where the user's settings are kept; tests point this at a temporary file
+SETTINGS_PATH = SETTINGS_FILE
+
 acq = None
 config = None
 attached = False
 
+# Held while settings are written and then put in force, so two requests at once cannot leave the file and the running settings disagreeing
+_settings_lock = threading.Lock()
+
+# Loads the saved settings into force (startup)
+def load_settings():
+    settings_store.use(settings_store.load(SETTINGS_PATH))
+
+# Writes the settings in force to the file (shutdown, and after every change)
+def save_settings():
+    with _settings_lock:
+        settings_store.save(settings_store.get(), SETTINGS_PATH)
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global acq, config, attached
+    load_settings()
     address, config_path = resolve_startup(startup_options)
     if address:
         config = None
@@ -59,6 +78,10 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        try:
+            save_settings()
+        except OSError:  # a failed write must not stop Acquirium from shutting down
+            logging.exception("Could not save settings at shutdown")
         # Acquirium stops only a server it started, so an attached server keeps running
         acquirium_lib.shutdown()
         acq = None
@@ -100,6 +123,30 @@ def runtime_info():
         "acquirium_address": acq.address,
         "mode": "attached" if attached else "managed",
     }
+
+# What the Settings window shows: the values in force, the defaults to reset to, and each value's allowed range
+def settings_payload():
+    return {"values": settings_store.get().model_dump(), "defaults": settings_store.DEFAULTS.model_dump(), "limits": settings_store.limits()}
+
+@app.get("/settings")
+def get_settings():
+    return settings_payload()
+
+# Saves new settings, then applies them to the next request, so they survive a restart; out-of-range values are a 422
+@app.put("/settings")
+def put_settings(new: Settings):
+    with _settings_lock:
+        settings_store.save(new, SETTINGS_PATH)  # first, so a failed write leaves the running settings as they were
+        settings_store.use(new)
+    return settings_payload()
+
+# Puts every setting back to its default
+@app.post("/settings/reset")
+def reset_settings():
+    with _settings_lock:
+        settings_store.save(settings_store.DEFAULTS, SETTINGS_PATH)
+        settings_store.use(settings_store.DEFAULTS)
+    return settings_payload()
 
 # Lists every stream with its newest reading; sample streams while Acquirium has none
 @app.get("/streams")

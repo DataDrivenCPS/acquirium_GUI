@@ -108,7 +108,7 @@ def test_readings_leave_out_streams_that_were_not_chosen():
 @pytest.mark.fast
 def test_narrow_readings_have_a_row_per_reading():
     result = run_streams(acquirium(FakeQuery()), ["ns1:flow"], readings(shape="narrow"))
-    assert result["columns"] == ["data_alias", "point_id", "time", "value_numeric", "value_text"]
+    assert result["columns"] == ["data_alias", "property_id", "time", "value_numeric", "value_text"]
     assert result["total_rows"] == 2
 
 # Asserts that grouping and aggregating work on the chosen streams like they do for the builder
