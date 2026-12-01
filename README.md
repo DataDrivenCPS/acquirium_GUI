@@ -6,7 +6,7 @@ A web graphical interface for building [Acquirium](https://github.com/DataDriven
 * A query results window that displays query metadata and time-series measurements, with aggregation and export options
 * A query Python window that allows a user experienced with the language to reproduce queries in their own environment
 
-See the [Wiki](https://github.com/DataDrivenCPS/acquirium_GUI/wiki) for more user documentation. Refer to the backend and frontend folders for maintainer documentation.
+See the [Wiki](https://github.com/DataDrivenCPS/acquirium_GUI/wiki) for more user documentation. Refer to the `backend` and `frontend` folders for maintainer documentation.
 
 ## Prerequisites
 
