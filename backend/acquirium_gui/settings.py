@@ -23,7 +23,7 @@ class ResolutionSettings(BaseModel):
     # A match whose runner-up scores within this much of it is ambiguous, so the user should choose
     margin: float = Field(default=0.1, ge=0, le=1)
     # Candidates asked for, and shown to the user when a match fails
-    candidate_count: int = Field(default=5, ge=1, le=20)
+    candidate_count: int = Field(default=5, ge=2, le=20)
 
 class ResultSettings(BaseModel):
     """What a query result holds (see query_builder/query_spec.py)."""

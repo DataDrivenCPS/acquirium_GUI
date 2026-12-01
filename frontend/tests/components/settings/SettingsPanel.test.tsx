@@ -7,7 +7,7 @@ import { mockFetch, requestBodies } from '../../support/mockFetch'
 // What GET /api/settings answers: the values in force, the defaults to reset to, and each value's range
 const DEFAULTS = { resolution: { min_score: 0.4, margin: 0.1, candidate_count: 5 }, results: { max_rows: 1000 } }
 const LIMITS = {
-  resolution: { min_score: { min: 0, max: 1 }, margin: { min: 0, max: 1 }, candidate_count: { min: 1, max: 20 } },
+  resolution: { min_score: { min: 0, max: 1 }, margin: { min: 0, max: 1 }, candidate_count: { min: 2, max: 20 } },
   results: { max_rows: { min: 1, max: 100000 } },
 }
 const payload = (values = DEFAULTS) => ({ values, defaults: DEFAULTS, limits: LIMITS })

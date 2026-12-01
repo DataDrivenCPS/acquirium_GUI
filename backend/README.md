@@ -32,7 +32,7 @@ The working directory is `backend/` when started with npm or `uv run` from here,
 `acquirium-gui` from when it is installed.
 
 `acquirium_gui/config.py` only checks that the file exists, ends in `.toml` and parses; Acquirium reads its
-contents. Don't set Acquirium's `[server] port` to 8000, which this server uses.
+contents. Don't set Acquirium's `[server] port` to the port this server listens on (8008 by default, or whatever `--port` sets, such as 8000 in the commands above).
 
 The old `ACQUIRIUM_GUI_CONFIG` and `ACQUIRIUM_GUI_ADDRESS` environment variables are no longer read.
 

@@ -28,7 +28,7 @@ def launched(monkeypatch):
 def test_defaults():
     args = cli.parse_args([])
     assert args.address is None and args.config is None and args.dist is None
-    assert args.host == "127.0.0.1" and args.port == 8000
+    assert args.host == "127.0.0.1" and args.port == 8008
 
 
 @pytest.mark.fast
@@ -71,9 +71,9 @@ def test_main_runs_the_web_app_on_the_host_and_port(launched):
 
 
 @pytest.mark.fast
-def test_main_defaults_to_localhost_8000_and_the_default_dist(launched):
+def test_main_defaults_to_localhost_8008_and_the_default_dist(launched):
     cli.main([])
-    assert (launched.run.host, launched.run.port) == ("127.0.0.1", 8000)
+    assert (launched.run.host, launched.run.port) == ("127.0.0.1", 8008)
     assert launched.dist == server.DEFAULT_DIST
 
 
