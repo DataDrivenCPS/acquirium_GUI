@@ -49,7 +49,7 @@ def test_partial_file_fills_defaults(tmp_path):
 @pytest.mark.fast
 @pytest.mark.parametrize("group,name,value", [
     ("resolution", "min_score", -0.1), ("resolution", "min_score", 1.1),
-    ("resolution", "margin", 2), ("resolution", "candidate_count", 0),
+    ("resolution", "margin", 2), ("resolution", "candidate_count", 1),
     ("resolution", "candidate_count", 21), ("results", "max_rows", 0), ("results", "max_rows", 100001),
 ])
 def test_out_of_range_is_rejected(group, name, value):
@@ -72,7 +72,7 @@ def test_save_is_atomic(tmp_path, monkeypatch):
 @pytest.mark.fast
 def test_limits_describe_every_setting():
     assert limits() == {
-        "resolution": {"min_score": {"min": 0, "max": 1}, "margin": {"min": 0, "max": 1}, "candidate_count": {"min": 1, "max": 20}},
+        "resolution": {"min_score": {"min": 0, "max": 1}, "margin": {"min": 0, "max": 1}, "candidate_count": {"min": 2, "max": 20}},
         "results": {"max_rows": {"min": 1, "max": 100000}},
     }
 
