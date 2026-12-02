@@ -6,6 +6,7 @@ from src.query_builder import QuerySpec, ResolutionError
 from src.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS
 from src.server import app
 from fakes import DRIVER
+from src.graph import live_graph
 
 ACQUIRIUM_ADDRESS = "http://127.0.0.1:9999"
 STREAM = {"point": "ns1:cpu_percent", "label": "CPU usage", "quantity_kind": None, "unit": "unit:PERCENT",
@@ -15,6 +16,9 @@ ATTRIBUTE = {"name": "medium", "roles": ["data", "entity"], "doc": "carried medi
 TABLE = {"columns": ["data"], "rows": [["ns1:cpu_percent"]], "total_rows": 1, "truncated": False}
 CANDIDATES = [{"uri": "ns1:Pump", "label": "Pump", "score": 0.82}, {"uri": "ns1:Pipe", "label": "Pipe", "score": 0.78}]
 EMPTY_TABLE = {"columns": ["data"], "rows": [], "total_rows": 0, "truncated": False}
+GRAPH = {"nodes": [{"id": "urn:swro/P1", "label": "High-pressure Pump P1", "class": "Pump"},
+                   {"id": "urn:swro/M1", "label": "Feed Mixer M1", "class": "Junction"}], 
+                   "edges": [{"source": "urn:swro/P1", "target": "urn:swro/M1"}]}
 
 @pytest.fixture
 def api(monkeypatch):
@@ -235,3 +239,12 @@ def test_query_python_without_steps(api):
     response = api.post("/query/python", json={"steps": []})
     assert response.status_code == 400
     assert "at least one step" in response.json()["detail"]
+
+
+# ---------- /graph ----------
+
+# Asserts that
+@pytest.mark.fast
+def test_graph_live(api, monkeypatch):
+    monkeypatch.setattr(server, "live_graph", lambda acq: GRAPH)
+    assert api.get("/graph").json() == {"source": "live", **GRAPH}
