@@ -50,6 +50,22 @@ export type Stream = {
 // GET /api/streams
 export type StreamsResponse = { source: Source; streams: Stream[] }
 
+// One piece of equipment in the plant model
+export type GraphNode = {
+  id: string
+  label: string
+  class: string | null // null when no class
+}
+
+// A connection from one piece of equipment to another
+export type GraphEdge = {
+  source: string
+  target: string
+}
+
+// GET /api/graph
+export type GraphResponse = { source: Source; nodes: GraphNode[]; edges: GraphEdge[]}
+
 // One driver: a process that feeds data into Acquirium
 export type Driver = {
   name: string
