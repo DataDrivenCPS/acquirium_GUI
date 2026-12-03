@@ -45,8 +45,6 @@ function PythonWindow({steps}: PythonWindowProps) {
     </button>
   )
 
-
-
   return (
     <Window title="Python" area="python" actions={copyButton}>
       {steps.length === 0 ? (

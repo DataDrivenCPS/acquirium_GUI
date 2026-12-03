@@ -36,6 +36,7 @@ contents. Don't set Acquirium's `[server] port` to 8000, which this server uses.
 | `POST /query/resolve` | the one node a text names, or a 400 with the closest candidates |
 | `POST /query/run` | query builder steps run on Acquirium; a sample table if nothing matches and there are no streams. A rejected query is a 400 with `detail`, `candidates` and `text` |
 | `POST /query/streams` | the streams picked in the streams window, as `{points, options}`: their metadata, or with the readings view their readings, shaped like `/query/run`. An empty selection or a point that is not a stream is a 400; a sample table while Acquirium has no streams (metadata view only) |
+| `POST /graph` | the equipment the query builder steps match, as `{source, nodes, edges}`: a node (`id`, `label`, `class`) for each matched piece of equipment, and an edge for each `connectedTo` link between two matched ones. Measurement nodes are left out, and an empty graph comes back when nothing matches. A rejected query is a 400, as for `/query/run` |
 
 The query routes delegate to the [`query_builder`](src/query_builder/) package inside `src/`.
 
@@ -45,6 +46,7 @@ The query routes delegate to the [`query_builder`](src/query_builder/) package i
 src/server.py        app, lifespan (config + Acquirium start/stop) and the routes above, kept thin
 src/config.py        load_config(path) -> {"path": Path}; raises ConfigError
 src/streams.py       live_streams(acq), has_streams(acq)
+src/graph.py         matched_graph(acq, spec): nodes and connectedTo edges for what a query matches
 src/drivers.py       live_drivers(address): Acquirium's GET /drivers/list (its Python client has no call for it)
 src/sample_data.py   sample rows and live_or_sample()
 tests/               see tests/README.md

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import DriversWindow from './components/drivers/DriversWindow'
-import GraphWindow from './components/graph/GraphWindow'
 import QueryWorkspace from './components/query/QueryWorkspace'
 import SettingsPanel from './components/settings/SettingsPanel'
 import StatusPanel from './components/status/StatusPanel'
@@ -26,7 +25,6 @@ function App() {
             They're listed in the same order as on screen, so the Tab key moves through them top to bottom. */}
         <div className="operator-grid">
           <StreamsWindow selected={selectedStreams} onSelect={setSelectedStreams} />
-          <GraphWindow />
           <QueryWorkspace streams={selectedStreams} />
           <DriversWindow />
         </div>

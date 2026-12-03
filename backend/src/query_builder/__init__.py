@@ -7,6 +7,7 @@ from src.query_builder.query_spec import (
     run_query,
     to_calls,
     to_python,
+    build_query
 )
 
 from src.query_builder.streams_query import run_streams
@@ -20,4 +21,4 @@ from src.query_builder.resolve import (
 )
 
 __all__ = ["DEFAULT_READINGS_LIMIT", "MAX_READINGS_LIMIT", "Call", "QuerySpec", "ResolutionError",
-           "ResolveRequest", "ResultOptions", "apply_calls", "query_attributes", "resolve_text", "run_query", "run_streams", "to_calls", "to_python"]
+           "ResolveRequest", "ResultOptions", "apply_calls", "query_attributes", "resolve_text", "run_query", "run_streams", "to_calls", "to_python", "build_query"]

@@ -10,11 +10,11 @@ import acquirium as acquirium_lib
 from src.config import load_config
 from src.drivers import live_drivers
 import src.settings as settings_store
-from src.graph import live_graph
 from src.settings import SETTINGS_FILE, Settings
 from src.query_builder import QuerySpec, ResolveRequest, ResultOptions, query_attributes, resolve_text, run_query, run_streams, to_python
 from src.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
 from src.streams import has_streams, live_streams
+from src.graph import matched_graph
 
 logger = logging.getLogger(__name__)
 
@@ -147,10 +147,14 @@ def reset_settings():
 def streams():
     return live_or_sample("streams", live_streams(acq), SAMPLE_STREAMS)
 
-# Lists the plant's equipment as nodes and how they are connected as edges
-@app.get("/graph")
-def graph():
-    return {"source": "live", **live_graph(acq)}
+# The graph of the equipment the query builder steps match, and the connections between them
+@app.post("/graph")
+def graph_for_steps(spec: QuerySpec):
+    try:
+        result = matched_graph(acq, spec)
+    except ValueError as error:
+        return rejected(error)
+    return {"source": "live", **result}
 
 # Lists the drivers Acquirium is running; sample drivers while it runs none
 @app.get("/drivers")

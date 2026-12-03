@@ -126,6 +126,26 @@ describe('QueryWorkspace', () => {
     ])
   })
 
+  it('updates the graph when a step is removed after a Run', async () => {
+    const GRAPH = 'POST /api/graph'
+    const fetchMock = mockFetch({ ...routes, [GRAPH]: { body: { source: 'live', nodes: [], edges: [] } } })
+    render(<QueryWorkspace streams={[]} />)
+    await userEvent.click(button('Add entity'))
+    await userEvent.type(within(step(1, 'entity')).getByLabelText('Class'), 'tank')
+    await userEvent.click(button('Add related entity'))
+    await userEvent.click(button('Run'))
+
+    // Run asks for the graph of both steps (the graph window waits a moment before sending, so wait for it)
+    await waitFor(() => expect(requestBodies(fetchMock, GRAPH)).toHaveLength(1))
+
+    await userEvent.click(within(step(2, 'related')).getByRole('button', { name: 'Remove step' }))
+
+    // removing a step asks again, now with one step
+    await waitFor(() => expect(requestBodies(fetchMock, GRAPH)).toHaveLength(2))
+    const sent = requestBodies(fetchMock, GRAPH).at(-1) as { steps: unknown[] }
+    expect(sent.steps).toHaveLength(1)
+  })
+
   it('says when only the first rows of a longer table are shown', async () => {
     mockFetch({ ...routes, [RUN]: { body: { ...RESULT, total_rows: 5000, truncated: true } } })
     render(<QueryWorkspace streams={[]} />)

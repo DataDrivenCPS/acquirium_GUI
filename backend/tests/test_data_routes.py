@@ -6,7 +6,6 @@ from src.query_builder import QuerySpec, ResolutionError
 from src.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS
 from src.server import app
 from fakes import DRIVER
-from src.graph import live_graph
 
 ACQUIRIUM_ADDRESS = "http://127.0.0.1:9999"
 STREAM = {"point": "ns1:cpu_percent", "label": "CPU usage", "quantity_kind": None, "unit": "unit:PERCENT",
@@ -243,8 +242,21 @@ def test_query_python_without_steps(api):
 
 # ---------- /graph ----------
 
-# Asserts that
+
+    # Asserts that the steps' graph comes back flagged live
 @pytest.mark.fast
-def test_graph_live(api, monkeypatch):
-    monkeypatch.setattr(server, "live_graph", lambda acq: GRAPH)
-    assert api.get("/graph").json() == {"source": "live", **GRAPH}
+def test_graph_for_steps_live(api, monkeypatch):
+    monkeypatch.setattr(server, "matched_graph", lambda acq, spec: GRAPH)
+    response = api.post("/graph", json=MEASUREMENT)
+    assert response.status_code == 200
+    assert response.json() == {"source": "live", **GRAPH}
+
+# Asserts that a rejected query is a 400 with its message
+@pytest.mark.fast
+def test_graph_rejected_query(api, monkeypatch):
+    def reject(acq, spec):
+        raise ValueError("Add at least one query step to see a graph")
+    monkeypatch.setattr(server, "matched_graph", reject)
+    response = api.post("/graph", json=MEASUREMENT)
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Add at least one query step to see a graph"
