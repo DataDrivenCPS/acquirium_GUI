@@ -1,8 +1,8 @@
 import io
 import json
 import pytest
-import src.drivers as drivers
-from src.drivers import live_drivers
+import acquirium_gui.drivers as drivers
+from acquirium_gui.drivers import live_drivers
 from fakes import DRIVER
 
 # Asserts that the drivers come from Acquirium's /drivers/list route, with a timeout

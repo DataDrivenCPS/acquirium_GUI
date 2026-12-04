@@ -1,9 +1,9 @@
 import json
 import pytest
 from fastapi.testclient import TestClient
-import src.server as server
-import src.settings as settings
-from src.settings import DEFAULTS, Settings
+import acquirium_gui.server as server
+import acquirium_gui.settings as settings
+from acquirium_gui.settings import DEFAULTS, Settings
 
 CHANGED = {"resolution": {"min_score": 0.7, "margin": 0.2, "candidate_count": 8}, "results": {"max_rows": 50}}
 

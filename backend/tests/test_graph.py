@@ -1,6 +1,6 @@
 import pytest
-from src.graph import build_matched_graph
-import src.graph as graph_module
+from acquirium_gui.graph import build_matched_graph
+import acquirium_gui.graph as graph_module
 from types import SimpleNamespace
 
 # This file holds tests for the functionality of the graph visualization window

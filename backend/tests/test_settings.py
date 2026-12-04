@@ -2,8 +2,8 @@ import json
 import pytest
 from pydantic import ValidationError
 from pydantic import BaseModel, Field
-import src.settings as settings_module
-from src.settings import DEFAULTS, SETTINGS_FILE, Settings, limits, load, save
+import acquirium_gui.settings as settings_module
+from acquirium_gui.settings import DEFAULTS, SETTINGS_FILE, Settings, limits, load, save
 
 # Asserts that the defaults are the values the constants had before they became settings
 @pytest.mark.fast
@@ -49,7 +49,7 @@ def test_partial_file_fills_defaults(tmp_path):
 @pytest.mark.fast
 @pytest.mark.parametrize("group,name,value", [
     ("resolution", "min_score", -0.1), ("resolution", "min_score", 1.1),
-    ("resolution", "margin", 2), ("resolution", "candidate_count", 0),
+    ("resolution", "margin", 2), ("resolution", "candidate_count", 1),
     ("resolution", "candidate_count", 21), ("results", "max_rows", 0), ("results", "max_rows", 100001),
 ])
 def test_out_of_range_is_rejected(group, name, value):
@@ -62,7 +62,7 @@ def test_save_is_atomic(tmp_path, monkeypatch):
     path = tmp_path / "settings.json"
     save(DEFAULTS, path)
     before = path.read_text()
-    monkeypatch.setattr("src.settings.os.replace", lambda *a: (_ for _ in ()).throw(OSError("disk")))
+    monkeypatch.setattr("acquirium_gui.settings.os.replace", lambda *a: (_ for _ in ()).throw(OSError("disk")))
     with pytest.raises(OSError):
         save(Settings.model_validate({"results": {"max_rows": 5}}), path)
     assert path.read_text() == before
@@ -72,7 +72,7 @@ def test_save_is_atomic(tmp_path, monkeypatch):
 @pytest.mark.fast
 def test_limits_describe_every_setting():
     assert limits() == {
-        "resolution": {"min_score": {"min": 0, "max": 1}, "margin": {"min": 0, "max": 1}, "candidate_count": {"min": 1, "max": 20}},
+        "resolution": {"min_score": {"min": 0, "max": 1}, "margin": {"min": 0, "max": 1}, "candidate_count": {"min": 2, "max": 20}},
         "results": {"max_rows": {"min": 1, "max": 100000}},
     }
 

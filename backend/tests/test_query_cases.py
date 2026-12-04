@@ -8,8 +8,8 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
-import src.server as server
-from src.server import app
+import acquirium_gui.server as server
+from acquirium_gui.server import app
 from test_server import wait_for_rows
 
 # Classes in the WaterTAP graph: "tank" matches 11 entities (the tanks and the chemical additions), "StaticMixer"

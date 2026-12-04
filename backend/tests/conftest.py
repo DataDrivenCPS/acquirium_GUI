@@ -1,4 +1,4 @@
-import src.settings as settings
+import acquirium_gui.settings as settings
 import pytest
 from acq_repo import (
     find_acquirium_repo,
@@ -7,7 +7,8 @@ from acq_repo import (
     write_watertap_config,
 )
 from fastapi.testclient import TestClient
-from src.server import app
+import acquirium_gui.server as server
+from acquirium_gui.server import app
 
 
 # Returns the path of a config that loads the WaterTAP parquet data on a free port,
@@ -28,7 +29,7 @@ def watertap_config(tmp_path_factory):
 @pytest.fixture(scope="class")
 def watertap_server(watertap_config):
     with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("ACQUIRIUM_GUI_CONFIG", str(watertap_config))
+        patch.setattr(server, "startup_options", server.StartupOptions(config=str(watertap_config)))
         with TestClient(app=app) as client:
             yield client
 

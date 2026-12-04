@@ -1,4 +1,4 @@
-from src.config import ConfigError, load_config
+from acquirium_gui.config import ConfigError, load_config
 from config_stubs import BAD, LOCAL
 import pytest
 from pathlib import Path

@@ -1,5 +1,5 @@
 import re
-from src.query_builder import build_query
+from acquirium_gui.query_builder import build_query
 
 
 EDGES_QUERY = """

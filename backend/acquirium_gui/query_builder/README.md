@@ -68,7 +68,7 @@ A filter is `{ "attr": "medium", "value": "brine", "exclude": false }`; `exclude
 A text matches when its best score is at least the minimum candidate score setting (`resolution.min_score`,
 default 0.4) and the runner-up is not within the candidate tie margin (`resolution.margin`, default 0.1)
 of it. `resolution.candidate_count` (default 5) is how many candidates are asked for and listed. All three are
-user settings (`src/settings.py`, kept in `backend/settings.json`) read on every call, so a change applies to the next run. Otherwise the backend answers 400 with
+user settings (`acquirium_gui/settings.py`, kept in `backend/settings.json`) read on every call, so a change applies to the next run. Otherwise the backend answers 400 with
 `{"detail", "candidates": [{"uri", "label", "score", "source"}], "text", "field"}` (`field` is "class" or the filter attribute the text was typed in), and the page lists the candidates.
 Two ontologies can define the same name (`pump` is both an ASHRAE 223 and a water ontology class), so
 a plain name can be reported as ambiguous.

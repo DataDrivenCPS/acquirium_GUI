@@ -121,7 +121,7 @@ def widen(table: pl.DataFrame, order: str) -> pl.DataFrame:
 
 def shape_readings(table: pl.DataFrame, options: ResultOptions) -> pl.DataFrame:
     """The pulled readings (narrow, with their entity columns) as the user asked: grouped per entity and stream
-    when group_by is set, else one column per stream (wide) or as pulled (narrow)."""
+    when group_by is set, else one column per stream (wide) or one row per reading sorted by time (narrow)."""
     if options.group_by:
         _check_columns(options.group_by, STREAM_COLUMNS)
     name = "count" if options.aggregate == "count" else f"{options.aggregate}(value)"
@@ -130,7 +130,10 @@ def shape_readings(table: pl.DataFrame, options: ResultOptions) -> pl.DataFrame:
             return pl.DataFrame({column: [] for column in [*options.group_by, name]})
         return pl.DataFrame({"time": []}) if options.shape == "wide" else pl.DataFrame({column: [] for column in NARROW_COLUMNS})
     if not options.group_by:
-        return widen(table, options.order) if options.shape == "wide" else table
+        if options.shape == "wide":
+            return widen(table, options.order)
+        # Acquirium orders each stream's readings; sort across streams too (stably, so equal times keep their pulled order)
+        return table.sort("time", descending=options.order == "desc", maintain_order=True)
     value = pl.col(VALUE_COLUMN)
     aggregates = {
         "count": pl.len(),

@@ -1,5 +1,5 @@
 import pytest
-from src.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
+from acquirium_gui.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
 from fakes import DRIVER, STREAM_KEYS
 
 # Asserts that live rows are used whenever there are any

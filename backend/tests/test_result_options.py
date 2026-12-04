@@ -3,9 +3,9 @@ from types import SimpleNamespace
 import polars as pl
 import pytest
 from pydantic import ValidationError
-from src.query_builder import QuerySpec, run_query
-from src.query_builder.query_spec import Call, _with_units
-from src.query_builder.shaping import DEFAULT_READINGS_LIMIT, MAX_READINGS_LIMIT, ResultOptions, shape_readings
+from acquirium_gui.query_builder import QuerySpec, run_query
+from acquirium_gui.query_builder.query_spec import Call, _with_units
+from acquirium_gui.query_builder.shaping import DEFAULT_READINGS_LIMIT, MAX_READINGS_LIMIT, ResultOptions, shape_readings
 
 # Result options shape what a run returns: the metadata table (default) or the readings (timeseries values)
 # of the matched streams, with a row limit, an order, a wide or narrow layout and an optional group-by.
@@ -84,10 +84,25 @@ def test_metadata_view_rejects_shaping(change):
 
 # ---------- readings view ----------
 
-# Asserts that narrow readings without a group-by come back as pulled
+# Asserts that narrow readings without a group-by are sorted by time across streams, newest first when order is desc
 @pytest.mark.fast
-def test_readings_narrow_without_group_by_are_returned_as_pulled():
-    assert shape_readings(NARROW, ResultOptions(view="readings", shape="narrow")).equals(NARROW)
+def test_readings_narrow_are_sorted_by_time_newest_first_for_desc():
+    shaped = shape_readings(NARROW, ResultOptions(view="readings", shape="narrow", order="desc"))
+    assert shaped["time"].to_list() == sorted(NARROW["time"].to_list(), reverse=True)
+    assert shaped.columns == NARROW.columns and shaped.height == NARROW.height
+
+# Asserts that narrow readings are oldest first for asc, even when they were pulled newest first
+@pytest.mark.fast
+def test_readings_narrow_are_sorted_by_time_oldest_first_for_asc():
+    pulled = NARROW.sort("time", descending=True)
+    shaped = shape_readings(pulled, ResultOptions(view="readings", shape="narrow", order="asc"))
+    assert shaped["time"].to_list() == sorted(NARROW["time"].to_list())
+
+# Asserts that readings with the same time keep the order they were pulled in, so one stream's readings stay together
+@pytest.mark.fast
+def test_readings_narrow_sort_keeps_pulled_order_for_equal_times():
+    shaped = shape_readings(NARROW, ResultOptions(view="readings", shape="narrow", order="asc"))
+    assert shaped["data_alias"].to_list() == ["flow", "temp", "flow", "temp"]
 
 # Asserts that wide readings are one column per stream, newest first when asked, with the values as text
 @pytest.mark.fast

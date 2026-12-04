@@ -1,7 +1,7 @@
 import pytest
-import src.settings as settings
-from src.query_builder import ResolutionError, resolve_text, run_query, QuerySpec
-from src.settings import Settings
+import acquirium_gui.settings as settings
+from acquirium_gui.query_builder import ResolutionError, resolve_text, run_query, QuerySpec
+from acquirium_gui.settings import Settings
 
 def use(**resolution):
     settings.use(Settings.model_validate({"resolution": resolution}))

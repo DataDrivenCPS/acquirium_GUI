@@ -9,10 +9,10 @@ from dataclasses import dataclass, field
 from typing import Annotated, Any, Literal, Optional, Union
 from acquirium.Client.explore import REGISTRY, Not
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, field_validator
-import src.settings as settings
-from src.query_builder.resolve import resolve_text
-from src.query_builder.readings import pull_readings
-from src.query_builder.shaping import ResultOptions, shape_readings
+import acquirium_gui.settings as settings
+from acquirium_gui.query_builder.resolve import resolve_text
+from acquirium_gui.query_builder.readings import pull_readings
+from acquirium_gui.query_builder.shaping import ResultOptions, shape_readings
 
 def _blank_to_none(value: Any) -> Any:
     """Trims text and treats blank text as "not set", so the frontend can send its form fields as-is."""
