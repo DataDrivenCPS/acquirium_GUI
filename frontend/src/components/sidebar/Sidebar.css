@@ -1,0 +1,78 @@
+/* The three-line menu button: one span drawn as three bars */
+.menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.menu-button-lines,
+.menu-button-lines::before,
+.menu-button-lines::after {
+  display: block;
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.menu-button-lines {
+  position: relative;
+}
+
+.menu-button-lines::before,
+.menu-button-lines::after {
+  content: '';
+  position: absolute;
+  left: 0;
+}
+
+.menu-button-lines::before {
+  top: -6px;
+}
+
+.menu-button-lines::after {
+  top: 6px;
+}
+
+/* The menu down the page's left side, under the header, with the pages stacked as tabs */
+.sidebar {
+  flex: 0 0 200px;
+  box-sizing: border-box;
+  padding: 8px 8px 16px 16px;
+  border-right: 1px solid var(--border);
+
+  [role='tablist'] {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+.sidebar-tab {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--code-bg);
+  }
+
+  &[aria-selected='true'] {
+    background: var(--code-bg);
+    color: var(--text-h);
+    font-weight: 600;
+  }
+}

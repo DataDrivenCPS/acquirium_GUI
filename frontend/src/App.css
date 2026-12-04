@@ -7,8 +7,23 @@
   padding: 0 16px;
 }
 
-/* The operator windows, under the header, using the full width of the page */
+/* The menu button beside the title */
+.app-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* The sidebar (when open) beside the page's content, under the header */
+.app-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* The page's content, using all the width the sidebar leaves */
 .app-main {
+  flex: 1;
   min-width: 0; /* lets the grid shrink below its content's width; wide tables scroll instead */
   padding: 0 16px 16px;
 }
