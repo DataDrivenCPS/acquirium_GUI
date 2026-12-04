@@ -1,86 +1,91 @@
 # Frontend
 
-The operator page: a React + TypeScript + Vite app. It reads everything from the backend through
-relative `/api/...` URLs, which Vite's dev server proxies to `http://127.0.0.1:8000` unchanged: the
-backend serves its API under `/api` (see `vite.config.ts`).
+The page: a React + TypeScript + Vite app. It calls the backend only through relative `/api/...` URLs, which
+Vite's dev server proxies to `http://127.0.0.1:8000` (`vite.config.ts`).
 
-This folder's `package.json` is also the project's launcher: `npm install` here sets up the Python
-environments too, and `npm run dev` starts the backend along with the page. See the
-[root README](../README.md) for the full setup.
+This folder's `package.json` is also the project's launcher: `npm install` here sets up the Python environment too,
+and `npm run dev` starts the backend with the page. Setup is in the [root README](../README.md).
 
 ## Scripts
 
-Run every command from this folder; there is no `package.json` anywhere else.
+Run them from this folder; there is no `package.json` anywhere else.
 
 | Command | What it does |
 | --- | --- |
 | `npm install` | Installs packages, then runs `uv sync` for `../backend` |
-| `npm run dev` | Backend on :8000 and the page on :5173 together; Ctrl+C once stops both |
+| `npm run dev` | Backend on :8000 and the page on :5173; one Ctrl+C stops both. Flags after `--` go to the backend |
 | `npm run dev:web` / `npm run dev:api` | Only the page / only the backend |
-| `npm start` | Builds the page, then serves it and the API from the backend alone on :8000 (flags after `--` go to the backend) |
-| `npm test` | Backend (fast), then frontend tests |
-| `npm run test:frontend` | Frontend tests once (Vitest) |
+| `npm start` | Builds the page, then serves it and the API from the backend alone on :8008 |
+| `npm test` | Fast backend tests, then frontend tests (a backend failure skips the frontend) |
+| `npm run test:frontend` / `test:backend` | One suite |
 | `npm run test:watch` | Frontend tests, re-run on every save |
-| `npm run test:backend` | The fast Python tests |
-| `npm run build` | Type-checks the app and the tests (`tsc -b`), then builds the page into `../backend/acquirium_gui/web/` (generated, gitignored) |
-| `npm run build:wheel` | `npm run build`, then builds the installable wheel into `../backend/dist/` |
+| `npm run build` | Type-checks the app and the tests (`tsc -b`), then builds the page into `../backend/acquirium_gui/web/` (gitignored) |
+| `npm run build:wheel` | `npm run build`, then the installable wheel into `../backend/dist/` |
 | `npm run lint` | oxlint |
 
-`npm run dev` starts Vite with `node node_modules/vite/bin/vite.js` rather than `vite`. On Windows
-the `vite` command is a batch file, and Ctrl+C makes `cmd.exe` stop to ask "Terminate batch job
-(Y/N)?", which made it look as if one Ctrl+C wasn't enough.
+Windows notes:
+
+- `npm run dev` starts Vite as `node node_modules/vite/bin/vite.js`, not through the `vite` batch file, which made
+  Ctrl+C stop at "Terminate batch job (Y/N)?".
+- `npm run dev -- <flags>` breaks a flag holding a `:` (an absolute `--config` path, an `--address` URL): concurrently
+  escapes it as `\:` and `cmd.exe` keeps the backslash. Use a path relative to `backend/`, or run
+  `npm run dev:api -- --config C:/data/acq.toml` and `npm run dev:web` in two terminals.
 
 ## Layout
 
 ```
 src/
-  App.tsx, App.css        header (title + status button, top right) over the operator grid. Grid rows (App.css):
-                          streams | graph, builder | python, results, drivers
-  api/types.ts            shapes of the backend's JSON; keep in sync with backend/acquirium_gui/server.py
-  api/http.ts             postJson(): POST helper with readable errors (ApiError)
-  format.ts               formatValue, formatTime
-  hooks/                  usePolledJson (GET every 3 s; failures before its first success are 'starting',
-                          later ones 'unreachable'), useDebouncedPost (POST once edits pause)
-  components/layout/      Window (titled, collapsible panel; flags sample data), DataTable,
-                          PolledBody, CollapseToggle
-  components/streams/     Streams window and its filter; a click or Ctrl/Cmd-click on a row selects streams
-                          (the selection lives in App and goes to QueryWorkspace as `streams`)
-  components/graph/       Graph window (placeholder)
-  components/drivers/     Drivers window
-  components/query/       QueryWorkspace owns the steps -> builder (StepEditor, steps.ts) and results windows;
-                          and the Python window (the steps as a Python script, with a Copy button)
-  components/status/      status panel (collapsible)
+  App.tsx, App.css      header (menu button, title, Status and Settings buttons) over the sidebar and two tab panels:
+                        the operator grid (Streams | Graph, Query builder | Python, Query results, Drivers) and the docs
+  api/types.ts          shapes of the backend's JSON; keep in sync with backend/acquirium_gui/server.py
+  api/http.ts           postJson / putJson: send JSON, throw ApiError with a readable message (and candidates)
+  format.ts             formatValue, formatTime, localName, unitName
+  hooks/                usePolledJson (GET every 3 s), useDebouncedPost (POST once edits pause for 300 ms)
+  components/
+    layout/             Window (titled, collapsible panel; flags sample data), DataTable, PolledBody, CollapseToggle
+    streams/            Streams window and its filter; clicking rows picks streams (the picks live in App)
+    query/              QueryWorkspace owns the steps and runs them -> Query builder (StepEditor, steps.ts),
+                        Query results (display.ts, options.ts, ResultOptionsPanel, ExportButtons), Python window
+    graph/              Graph window: the graph of the last Run, drawn by GraphCanvas (React Flow, dagre layout)
+    drivers/            Drivers window
+    status/             Status button: its dot is the worst of the checks in useStatusRows.ts
+    settings/           Settings button and window (fields.ts describes each setting; useSettings saves them)
+    sidebar/            menu button and sidebar tabs
+    docs/               Documentation tab; tutorials are markdown in docs/content/tutorials/
+tests/                  mirrors src/; tests/support/ holds setup.ts, mockFetch.ts and fixtures.ts
+```
 
 ## Conventions
 
-- Function components and hooks; string-union types for state (`PollResult`, `RunState`, `Tone`).
-- Code carries beginner-friendly comments that explain React and TypeScript ideas. Keep that style.
-- Every panel is a `Window`: pass `title`, `area` (its cell in `.operator-grid`) and `source`, so
-  sample data is flagged the same way everywhere. A new window also needs a cell in
-  `grid-template-areas` in `App.css`, and its place in `App.tsx` should match its place on screen
-  (that's the Tab key order; `tests/App.test.tsx` checks it).
-- The backend decides whether data is live or sample (`source: 'live' | 'sample'`); the frontend
-  only displays that.
+- Function components and hooks; string-union types for state (`PollResult`, `SaveState`, `Tone`).
+- Comments explain React and TypeScript ideas for newcomers. Keep them short.
+- A bug fix carries a `// Fixes: <what went wrong>` comment where the fix is, and a test that would have caught it.
+- Every panel is a `Window`: pass `title`, `area` (its cell in `.operator-grid`) and `source`, so sample data is
+  flagged the same way everywhere. A new window also needs a cell in `grid-template-areas` in `App.css`, and its
+  place in `App.tsx` must match its place on screen (that is the Tab key order; `tests/App.test.tsx` checks it).
+- The backend decides whether data is live or sample (`source: 'live' | 'sample'`); the frontend only shows it.
+- A panel that folds up hides its contents (`hidden`) instead of removing them, so typed text and polling survive.
+- To add a status check: a backend route and test, its type in `api/types.ts`, a `describe*` function in
+  `status/describe.ts`, and a poll and row in `status/useStatusRows.ts`.
 
 ## Tests
 
-Vitest with React Testing Library in a simulated browser (jsdom). Tests live in `tests/`, one file
-per source file or component, in the same folders as `src/`.
+Vitest and React Testing Library in a simulated browser (jsdom). Tests live in `tests/`, one file per source file
+or component, in the same folders as `src/`.
 
-- `tests/support/mockFetch.ts` replaces `fetch` with a fake backend:
-  `mockFetch({ 'GET /api/streams': { body: { ... } } })`. A request with no matching route fails
-  like a network error, which is how a stopped backend looks.
+- `mockFetch({ 'GET /api/streams': { body: { ... } } })` (`tests/support/mockFetch.ts`) replaces `fetch` with a fake
+  backend. A request with no matching route fails like a network error, which is how a stopped backend looks.
 - Find windows by their title: `screen.getByRole('region', { name: 'Streams' })`.
 - Hooks that poll or wait use fake timers (`vi.useFakeTimers()`); see `tests/hooks/`.
+- A test that checks every request URL must allow for the Python window's debounced `POST /api/query/python`.
 - `npm run build` type-checks the tests too (`tsconfig.test.json`).
 
-Test packages are pinned to versions that still run on Node 20.19 (Vitest 4, jsdom 28,
-jest-dom 6). Install packages with npm 11 (`npx npm@11 install ...`): npm 10 removes the `libc`
-fields from `package-lock.json`.
+Test packages are pinned to versions that still run on Node 20.19 (Vitest 4, jsdom 28, jest-dom 6). Install packages
+with npm 11 (`npx npm@11 install ...`): npm 10 removes the `libc` fields from `package-lock.json`.
 
 ### Stream selection tests
 
-How clicking streams is covered (see the root README, "Selecting streams").
+How picking streams is covered (the user-facing behavior is in the tutorial "Find a stream and look at its readings").
 
 `tests/components/layout/layout.test.tsx` (`DataTable row selection`):
 
@@ -110,7 +115,7 @@ How clicking streams is covered (see the root README, "Selecting streams").
 | says "1 stream selected" for a single stream | The label is singular for one stream. |
 | asks again when the picks change, and shows the newest answer | A new selection sends a new request. |
 | does not ask again when it is rendered again with the same picks | The same points in a new array send nothing. |
-| leaves the last results showing when the picks are cleared | An empty selection keeps the table and sends nothing. |
+| clears the results when the last pick is taken off, instead of leaving a table of streams no longer picked | An empty selection empties the window and goes back to the metadata view, sending nothing. |
 | can view the readings of the picked streams without any builder step, and go back to the metadata | View readings and Back to metadata use the streams route, never the builder's. |
 | keeps the readings view when the picks change | New picks are asked for as readings while in that view. |
 | goes back to the builder results when Run is pressed in the query builder | Run takes the window back to the builder's query. |
@@ -123,7 +128,7 @@ How clicking streams is covered (see the root README, "Selecting streams").
 
 ### Result options tests
 
-How the readings view and its aggregation panel are covered (see the root README, "Aggregating readings").
+How the readings view, its aggregation panel and export are covered (tutorials "Look at readings and shape them" and "Export your results").
 
 `tests/components/query/exportTable.test.ts` (the text of each export format, no browser needed):
 
@@ -137,6 +142,7 @@ How the readings view and its aggregation panel are covered (see the root README
 | `toText`: turns a tab or line break inside a cell into a space so the columns stay aligned | A cell with a tab and a newline stays on one line. |
 | `toFormat` and `exportFileName`: picks the writer for the format | Each format name gets its own writer. |
 | `toFormat` and `exportFileName`: names the file after what was exported, the day and the format | `query-readings-2026-11-08.csv`, with the month and day zero-padded. |
+| `toFormat` and `exportFileName`: uses the name the user typed, adds the extension once and drops characters a file name cannot hold | A typed name is cleaned and gets one extension; a name of only dots falls back to the default. |
 
 `tests/components/query/ExportButtons.test.tsx` (the buttons, with the browser's download caught so the saved file can be read):
 
@@ -144,6 +150,8 @@ How the readings view and its aggregation panel are covered (see the root README
 | --- | --- |
 | is disabled before a run and when nothing matched, and says why | The three buttons are disabled with an explanation until there are rows. |
 | saves the table as a CSV, JSON or text file named after the view and the day | Each button saves a file with the right name, type and content. |
+| saves under the name the user typed, with the format added | A typed name is used, with the extension added. |
+| asks for a file name and disables the name box with nothing to export | The name box has a prompt and is disabled until there are rows. |
 | says that only the rows shown are exported when the result was cut off | The note appears only for a truncated result. |
 | exports the metadata with the names it shows, not the identifiers | The metadata file has `Feed flow`, not `wbs:flow-1`. |
 | exports the readings with the same entity and stream names as the table header | The readings file has `Pump 1 \| Intake In (Flow Rate)`, as the page does. |
@@ -162,7 +170,8 @@ How the readings view and its aggregation panel are covered (see the root README
 | groups readings by stream with every aggregate, and fixes the layout while grouped | Summarize with offers all seven aggregates, Layout is disabled, and Apply sends the group-by and aggregate. |
 | goes back to the metadata, and the panel goes away | Back to metadata re-runs without options and hides the panel. |
 | drops the stale readings when a step is edited, back to an empty metadata view | Editing a step clears the readings so they are not read as the new query's. |
-| shows a rejected option as the builder error, like any rejected query | A 422 for a bad option appears as a readable message in the builder. |
+| shows a rejected option in the results window, beside the options, and not in the builder | A 422 for a bad option appears as a readable message in the results window. |
+| still lists the closest matches in the builder when View readings meets unmatched text, since the pick list is there | Unmatched text goes to the builder whichever window started the run. |
 
 `tests/components/query/options.test.ts` (the request the options become):
 
@@ -173,17 +182,22 @@ How the readings view and its aggregation panel are covered (see the root README
 | sends the limit, order and layout that were chosen | Chosen values are sent as they are. |
 | sends a group-by as a list with its aggregate | The single group-by column becomes a list, with its aggregate. |
 
-`tests/components/query/display.test.ts` (readable names, added to the existing file):
+`tests/components/query/display.test.ts` (readable names for the readings table):
 
 | Test | What it checks |
 | --- | --- |
 | `readableStream`: shortens (three examples) | `...__intake in flow rate` becomes `Intake In (Flow Rate)`, keeping in and out. |
 | `readableStream`: drops the node part ... keeps acronyms | A label with no where and what keeps only its own words, and `PXR` and `RO` stay as written. |
 | `readableStream`: still shortens a label that has no node part | A label without the double underscore is still reshaped. |
+| `readableStream`: shows the unit after the stream, whether or not an entity comes first | `... [unit: M3-PER-HR]` becomes `... [M3-PER-HR]`. |
 | `readableStream`: keeps the entity in front of the stream exactly as it is named | `Pump 1 \| ...__intake in flow rate` becomes `Pump 1 \| Intake In (Flow Rate)`; the entity is never shortened or recapitalized. |
-| `readableHeaders`: names the fixed columns in plain words | `time`, `data_alias`, `property_id`, `value_numeric` and `value_text` get plain names. |
+| `readableHeaders`: names the fixed columns in plain words | `time`, `data_alias`, `property_id`, `value_numeric` and `value_text` get plain names; the time says it is UTC. |
+| `readableHeaders`: names an entity column that Acquirium named after a class identifier by the readable end of it | An entity column `s223:Pump` (a picked class, alias left blank) is headed `Pump`. |
 | `readableHeaders`: names a summary column after its aggregate | `mean(value)` becomes `Mean Value`, and `count` becomes `Count`. |
 | `readableHeaders`: shortens the stream columns | Stream columns are shortened while Time stays. |
 | `readableHeaders`: tells a stream going in from one coming out of the same thing | `brine in` and `brine out` stay different headers. |
 | `readableHeaders`: tells the same stream of two entities apart and names the entity column | Two pumps' identical streams stay two headers, and an entity column (`Pump`) keeps its name. |
 | `readableHeaders`: falls back to the whole names when two streams still shorten to the same text | Identical shortened headers keep their full names. |
+| `displayTable`: names an alias column that Acquirium named after a class identifier by the readable end of it | The metadata columns `s223:Pump` and `s223:Pump_data` are headed `Pump` and `Pump_data`. |
+| `withoutEmptyTextValues`: leaves the text value column out when every reading is a number | An all-numeric narrow table has no Text Value column. |
+| `withoutEmptyTextValues`: keeps it when a reading has text, and leaves tables without it alone | One text reading brings the column back. |

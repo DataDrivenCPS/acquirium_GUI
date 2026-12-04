@@ -1,9 +1,8 @@
 import Window from '../layout/Window'
 import type { GraphResponse, QueryStep } from '../../api/types'
-import { ReactFlow } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import './GraphWindow.css'
-import { toFlow } from './layout'
+import GraphCanvas from './GraphCanvas'
 import { toRequest } from '../query/steps'
 import { useDebouncedPost  } from '../../hooks/useDebouncedPost'
 
@@ -22,15 +21,10 @@ function GraphBody({ steps }: { steps: QueryStep[] }) {
   if (result.state === 'loading') return <p className="muted">Loading…</p>
   if (result.state === 'error') return <p role="alert" className="text-error">{result.message}</p>
   if (result.data.nodes.length === 0) return <p className="muted">The query matched no equipment.</p>
-  const flow = toFlow(result.data.nodes, result.data.edges)
-  // fitView only applies when the canvas is created, so a changed graph gets a new canvas (React replaces
-  // an element whose key changes), which resets the zoom and position
+  // A changed graph gets a new canvas (React replaces an element whose key changes), so it is fitted afresh.
+  // Fixes: a new graph kept the old one's zoom and position.
   const graphKey = JSON.stringify([result.data.nodes, result.data.edges])
-  return (
-    <div className="graph-canvas">
-      <ReactFlow key={graphKey} nodes={flow.nodes} edges={flow.edges} fitView nodesConnectable={false} />
-    </div>
-  )
+  return <GraphCanvas key={graphKey} nodes={result.data.nodes} edges={result.data.edges} />
 }
 
 export default GraphWindow 

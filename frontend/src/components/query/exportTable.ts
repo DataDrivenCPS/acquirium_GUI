@@ -58,7 +58,7 @@ export function exportFileName(view: 'metadata' | 'readings', format: ExportForm
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '')
     .trim()
     .replace(/\.(csv|json|txt)$/i, '')
-    .trim()
+    .replace(/^[.\s]+|[.\s]+$/g, '') // Fixes: browsers drop leading and trailing dots, so a name of '...' was saved as 'csv.csv'
   return `${typed || defaultFileName(view, now)}.${format}`
 }
 

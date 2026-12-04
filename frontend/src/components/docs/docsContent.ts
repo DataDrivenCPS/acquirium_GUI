@@ -7,12 +7,13 @@ const files = import.meta.glob('./content/**/*.md', { query: '?raw', import: 'de
 // meant for the authors, such as '<!-- TODO: intro -->'
 export function pageText(raw: string): string {
   return raw
+    .replace(/\r\n/g, '\n') // Fixes: a checkout with git's core.autocrlf has Windows line endings, and the front matter was shown
     .replace(/^---\n[\s\S]*?\n---\n/, '')
     .replace(/<!--[\s\S]*?-->\n?/g, '')
     .trim()
 }
 
-// The text of the page at this path under docs/ ('tutorials/querying.md'), or null when it is not bundled
+// The text of the page at this path ('tutorials/first-query.md'), or null when it is not bundled
 export function docContent(path: string): string | null {
   const raw = files[`./content/${path}`]
   return raw === undefined ? null : pageText(raw)

@@ -1,6 +1,6 @@
 import type { Settings } from '../../api/types'
 
-// How the Settings window lays out the settings the backend keeps (see backend/src/settings.py).
+// How the Settings window lays out the settings the backend keeps (backend/acquirium_gui/settings.py).
 // Values, defaults and ranges come from the backend; the names, descriptions and grouping are page text, kept here.
 export type FieldSpec = {
   name: string // the setting's key inside its group

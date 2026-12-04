@@ -52,7 +52,7 @@ def matched_graph(acq, spec):
     edge_rows = acq.client.sparql_query(EDGES_QUERY, wait_for_fresh=True)['rows']
     return build_matched_graph(node_rows, edge_rows)
 
-# Gets rid of fluff at beginning of class name for graph display
+# A class's local name for display: 'http://...watr#Pump' -> 'Pump'
 def shorten_class_name_helper(uri):
     if uri is None:
         return None

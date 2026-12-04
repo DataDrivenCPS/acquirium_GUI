@@ -44,10 +44,8 @@ function DocsSection({ section }: { section: DocSection }) {
   )
 }
 
-// The Documentation tab (the page's heading is the tab's name, in App.tsx): the documentation in three collapsible sections (tutorials, explanations
-// and reference pages). The pages are listed by title (see docsIndex.ts); the tutorials open to show
-// their text (see docsContent.ts). The other sections' pages, and the runnable walkthroughs over the example
-// data, come next.
+// The Documentation tab: three collapsible sections (tutorials, explanations, reference pages) listing their pages
+// by title (docsIndex.ts). Only the tutorials are bundled, so only they open to show their text (docsContent.ts).
 function DocumentationView() {
   return (
     <section aria-label="Documentation" className="docs-view">

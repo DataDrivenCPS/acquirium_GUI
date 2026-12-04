@@ -118,7 +118,7 @@ def test_uri_passthrough():
 # Asserts that a node with no label is shown by the readable end of its identifier, never as a blank or None
 @pytest.mark.fast
 @pytest.mark.parametrize("uri, name", [
-    ("urn:nawi-water-ontology#Pump", "Pump"),
+    ("https://watermetadata.org/ontology/watr#Pump", "Pump"),
     ("http://data.ashrae.org/standard223#Pump", "Pump"),
     ("http://qudt.org/vocab/unit/GAL_US-PER-MIN", "GAL_US-PER-MIN"),
     ("ns1:pump1", "pump1"),
@@ -131,7 +131,7 @@ def test_missing_label_falls_back_to_the_identifier_end(uri, name):
 @pytest.mark.fast
 @pytest.mark.parametrize("uri, source", [
     ("http://data.ashrae.org/standard223#Pump", "ASHRAE 223"),
-    ("urn:nawi-water-ontology#Pump", "Water ontology"),
+    ("https://watermetadata.org/ontology/watr#Pump", "Water ontology"),  # the namespace Acquirium >= 0.4.1 ships
     ("http://qudt.org/vocab/unit/BAR", "QUDT"),
     ("urn:something-else#Pump", None),
 ])

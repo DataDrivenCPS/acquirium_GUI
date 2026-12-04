@@ -13,8 +13,8 @@ export default defineConfig({
     // naming them keeps a Vite upgrade from changing the list unnoticed.
     target: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],
   },
-  server: { // holds settings for the development server
-    proxy: { // lists the request paths Vite should forward instead of handling itself
+  server: { // the development server (npm run dev)
+    proxy: { // request paths Vite forwards instead of serving itself
       '/api': { // any request starting with /api, sent on unchanged: the backend serves its API under /api
         target: 'http://127.0.0.1:8000',
       },

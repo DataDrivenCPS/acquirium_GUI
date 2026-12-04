@@ -14,7 +14,7 @@ export const CURRENT_GRAPH: GraphStatus = {
   rebuild_in_progress: false,
 }
 
-export const DEFAULT_RUNTIME: RuntimeInfo = { config: null, acquirium_address: 'http://127.0.0.1:51234' }
+export const DEFAULT_RUNTIME: RuntimeInfo = { config: null, acquirium_address: 'http://127.0.0.1:51234', mode: 'managed' }
 
 export const CPU: Stream = {
   point: 'ns1:cpu_percent',

@@ -25,4 +25,5 @@ Press **Back to metadata** to return to the list of the streams you selected. Yo
 ## Good to know
 
 - Pressing **Run** in the Query builder takes the results window back to what the builder asks. Your selection stays marked in the Streams window.
+- Taking the last stream out of the selection clears the results window.
 - If a stream disappears from Acquirium while it is selected, the results window says so instead of showing a table.

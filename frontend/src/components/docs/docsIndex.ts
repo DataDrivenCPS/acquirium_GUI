@@ -1,7 +1,6 @@
-// The pages of the documentation, in three sections. The tutorials are written for this website (their text is in
-// content/tutorials/). The other sections list Acquirium's own documentation (the docs/ folder of the Acquirium
-// repository) by the titles it has there. Path is where a page lives under docs/ or content/. The sections follow the usual split of
-// documentation: learn by doing, understand, and look things up.
+// The documentation's pages, in three sections: learn by doing, understand, and look things up. The tutorials are
+// written for this website (content/tutorials/). The other sections list Acquirium's own docs (the docs/ folder of
+// its repository) by title. `path` is where a page lives under content/ or Acquirium's docs/.
 export type DocPage = { title: string; path: string }
 export type DocSection = { id: string; title: string; description: string; pages: DocPage[] }
 

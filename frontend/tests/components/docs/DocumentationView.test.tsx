@@ -80,6 +80,8 @@ describe('DocumentationView', () => {
 describe('docsContent', () => {
   it('drops the front matter and the authors comments from a page', () => {
     expect(pageText('---\ntitle: A page\n---\n\n<!-- TODO: intro -->\n\nSome text.\n')).toBe('Some text.')
+    // a checkout with core.autocrlf has Windows line endings in the .md files
+    expect(pageText('---\r\ntitle: A page\r\n---\r\n\r\n<!-- TODO: intro -->\r\n\r\nSome text.\r\n')).toBe('Some text.')
   })
 
   it('has the text of every tutorial, and none for a page that is not bundled', () => {

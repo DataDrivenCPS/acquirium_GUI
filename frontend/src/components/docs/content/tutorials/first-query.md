@@ -33,11 +33,11 @@ If **Run** is greyed out, you have no steps yet. If an error appears under the s
 
 ## 5. Narrow it down with a filter
 
-On any step, press **Add filter** to keep only the matches you care about. Pick a property, such as `quantity_kind`, and type the value you want, such as `pressure`. Press **Run** again to see the narrower table. Press **Remove filter** to undo it.
+On a step, press **Add filter** to keep only the matches you care about. Each step offers only the properties that apply to it: equipment properties on an entity step, sensor properties on a measurement step. On **Step 2: measurement**, pick a property, such as `quantity_kind`, and type the value you want, such as `pressure`. Press **Run** again to see the narrower table. Press **Remove filter** to undo it.
 
 ## 6. See the query as a graph
 
-The **Graph** window shows what your query matched, as boxes for the equipment and lines for how it connects. It draws after you press **Run** and redraws as you change the steps.
+The **Graph** window shows what your query matched, as boxes for the equipment and lines for how it connects. It draws after you press **Run**, and redraws when you press **Run** again or remove a step.
 
 ## 7. See the query as Python
 

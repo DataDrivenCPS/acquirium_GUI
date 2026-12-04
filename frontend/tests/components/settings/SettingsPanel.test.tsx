@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import SettingsPanel from '../../../src/components/settings/SettingsPanel'
 import { mockFetch, requestBodies } from '../../support/mockFetch'
 
@@ -197,6 +197,42 @@ describe('SettingsPanel', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Reset Maximum Rows' }))
     expect(screen.getByLabelText('Maximum Rows')).toHaveValue(1000)
     expect(screen.queryByText('Invalid')).not.toBeInTheDocument()
+  })
+
+  it('saves again once the backend is back, when an edit was made while it was down', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let down = true
+    const fetchMock = mockFetch({
+      'GET /api/settings': { body: payload() },
+      'PUT /api/settings': () => {
+        if (down) throw new TypeError('Failed to fetch') // how a request to a stopped backend fails
+        return { body: payload(SAVED_ROWS) }
+      },
+    })
+    render(<SettingsPanel />)
+    await openPanel()
+    const maxRows = await screen.findByLabelText('Maximum Rows')
+    await userEvent.clear(maxRows)
+    await userEvent.type(maxRows, '50')
+    expect(await screen.findByText('Not saved: Backend unreachable')).toBeInTheDocument()
+
+    down = false
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(requestBodies(fetchMock, 'PUT /api/settings').at(-1)).toEqual(SAVED_ROWS)
+  })
+
+  it('keeps a typed score and its slider the same, taking hundredths and nothing finer', async () => {
+    mockFetch({ 'GET /api/settings': { body: payload() }, 'PUT /api/settings': { body: payload() } })
+    render(<SettingsPanel />)
+    await openPanel()
+    await userEvent.click(screen.getByRole('button', { name: 'Text resolution' }))
+    const score = await screen.findByLabelText('Minimum Candidate Score')
+    await userEvent.clear(score)
+    await userEvent.type(score, '0.33')
+    expect(screen.getByLabelText('Minimum Candidate Score slider')).toHaveValue('0.33') // the slider used to snap to 0.35
+    await userEvent.type(score, '3')
+    expect(await screen.findByText('Enter a value from 0 to 1 in steps of 0.01.')).toBeInTheDocument()
   })
 
   it('says so when a save fails', async () => {

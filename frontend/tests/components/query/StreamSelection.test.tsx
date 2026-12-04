@@ -70,13 +70,17 @@ describe('QueryWorkspace with picked streams', () => {
     expect(requestBodies(fetchMock, STREAMS)).toHaveLength(1)
   })
 
-  it('leaves the last results showing when the picks are cleared', async () => {
+  it('clears the results when the last pick is taken off, instead of leaving a table of streams no longer picked', async () => {
     const fetchMock = mockFetch(routes)
     const { rerender } = render(<QueryWorkspace streams={[CPU, PUMP]} />)
     await within(results()).findByRole('cell', { name: 'CPU usage' })
+    await userEvent.click(resultsButton('View readings'))
+    await within(results()).findByRole('columnheader', { name: /cpu usage/i })
     rerender(<QueryWorkspace streams={[]} />)
-    expect(within(results()).getByRole('cell', { name: 'CPU usage' })).toBeInTheDocument()
-    expect(requestBodies(fetchMock, STREAMS)).toHaveLength(1)
+    expect(within(results()).queryByRole('table')).not.toBeInTheDocument()
+    expect(within(results()).getByText('Run a query to see its results.')).toBeInTheDocument()
+    expect(resultsButton('View readings')).toBeDisabled() // back to the metadata view, with nothing to view readings of
+    expect(requestBodies(fetchMock, STREAMS)).toHaveLength(2)
   })
 
   it('can view the readings of the picked streams without any builder step, and go back to the metadata', async () => {

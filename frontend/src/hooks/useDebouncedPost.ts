@@ -10,6 +10,7 @@ export type PostResult<T> =
 
 // POSTs body to url whenever body changes, but only once it has stopped changing for delayMs
 // ("debouncing"), so typing in a form sends one request instead of one per keystroke.
+// A null body sends nothing, for a caller with nothing to ask yet; the last answer stays.
 // T is the answer's shape.
 export function useDebouncedPost<T>(url: string, body: unknown, delayMs = 300): PostResult<T> {
   const [result, setResult] = useState<PostResult<T>>({ state: 'loading' })
@@ -17,6 +18,7 @@ export function useDebouncedPost<T>(url: string, body: unknown, delayMs = 300): 
   const payload = JSON.stringify(body)
 
   useEffect(() => {
+    if (payload === 'null') return // Fixes: callers could not skip a request, so the Python window POSTed empty queries (a 400)
     const controller = new AbortController() // lets us cancel the request if body changes again
     const timer = setTimeout(() => {
       postJson<T>(url, JSON.parse(payload), controller.signal)

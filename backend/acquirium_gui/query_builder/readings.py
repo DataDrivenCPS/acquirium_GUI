@@ -6,7 +6,8 @@ entities of a match with the measurement property (the "High-pressure pump P1" /
 shows first). pull_readings joins that onto the readings on the property: the narrow readings come back with one
 column per entity step, named by the step's alias and holding the entity's label (the metadata table's
 <alias>.label, else its identifier), in front of the usual narrow columns. A stream with several entities gets
-one row per entity. When the measurement nodes have units, a trailing unit column holds each stream's unit. A query with no entity step (only measurements) has no entity columns.
+one row per entity. When the measurement nodes have units, a trailing unit column holds each stream's unit. A
+query with no entity step (only measurements) has no entity columns.
 
 Acquirium names a stream by the alias of its measurement node ("Pump_data"), which says nothing about what is
 measured when each node has one stream. So the data_alias column holds the stream's own label (the metadata
@@ -44,6 +45,8 @@ def _units(metadata: pl.DataFrame, nodes: list[str]) -> dict[str, str]:
 def pull_readings(query: Any, options: ResultOptions) -> pl.DataFrame:
     """The query's readings in the narrow layout, with the entity columns described above in front. Limit and
     order are Acquirium's, per stream."""
+    # "float" keeps numbers in value_numeric, which the aggregates read.
+    # Fixes: "str" moved every number into value_text, so every aggregate but count came back empty.
     narrow = query.data(cast_value="float", **readings_arguments(options)).dataframe(shape="narrow")
     if narrow.height == 0:
         return narrow

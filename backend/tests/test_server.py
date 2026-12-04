@@ -128,8 +128,8 @@ class TestServerClass:
     @classmethod
     def setup_class(self):
 
-        # hands the server lifespan a valid config path, as the --config flag does
-        # On Windows, Acquirium's stopped server can briefly keep its database lock files open
+        # A config path for the lifespan, as --config gives it. ignore_cleanup_errors: on Windows a stopped
+        # Acquirium can briefly keep its database lock files open.
         self.tmp_dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         config_path = Path(self.tmp_dir.name) / "acquirium.toml"
 
@@ -141,7 +141,6 @@ class TestServerClass:
         self.env = pytest.MonkeyPatch()
         self.env.setattr(server, "startup_options", server.StartupOptions(config=str(config_path)))
 
-        # Defines the FastAPI TestClient
         self.test_client = TestClient(app=app)
         self.test_client.__enter__() 
 
@@ -179,7 +178,7 @@ class TestServerClass:
         )
 
 
-    # Assert that we can access the FastAPI root endpoint at least 5 seconds after it is started
+    # Asserts that the FastAPI root endpoint answers once the app has started
     @pytest.mark.slow
     def test_fastapi_server_start(self):
         time.sleep(5.0)
@@ -187,15 +186,13 @@ class TestServerClass:
         assert response.status_code == 200
         assert response.json() == {"description": "Acquirium GUI Backend"}
 
-    # Assert that we can reach the Acquirium Server through the FastAPI Server
-    # at least 5 minutes after starting the FastAPI server via polling a health endpoint
+    # Asserts that Acquirium's health check answers through the app within 5 minutes, on the configured port
     @pytest.mark.slow
     def test_fastapi_acquirium_integration(self):
         timeout = 300.0  # 5 minute timeout
         start_time = time.time()
         response = None
 
-        # polling health endpoint for response
         while time.time() - start_time < timeout:
             try:
                 response = self.test_client.get("/server-health")
@@ -212,7 +209,7 @@ class TestServerClass:
         # the Acquirium server must be listening on the port from the config
         assert urlsplit(server.acq.address).port == self.port
 
-    # Assert that the status routes report on the running Acquirium server
+    # Asserts that the status routes report on the running Acquirium server
     @pytest.mark.slow
     def test_fastapi_status_routes(self):
 

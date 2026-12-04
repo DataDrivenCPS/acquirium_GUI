@@ -14,9 +14,9 @@ Type a name in the **Enter a file name** box. You do not need to add a file endi
 
 | Button | Saves | Good for |
 | --- | --- | --- |
-| **Export as CSV** | Comma-separated values | Excel and other spreadsheets |
-| **Export as JSON** | A list of records | Programs and scripts |
-| **Export as TXT** | Tab-separated text | A quick look, or pasting into a document |
+| **CSV** | Comma-separated values | Excel and other spreadsheets |
+| **JSON** | A list of records | Programs and scripts |
+| **TXT** | Tab-separated text | A quick look, or pasting into a document |
 
 Your browser saves the file where it keeps downloads.
 
@@ -26,4 +26,4 @@ The file holds the table as it looks on the page, with the same column names. In
 
 ## If the table is long
 
-The page shows at most 1,000 rows. When a result is longer, it says "Showing the first 1,000 of N rows", and the buttons add **Only the rows shown are exported**. To export everything, choose a smaller **Readings per stream**, or group the readings, to bring the table under that size.
+The page shows at most 1,000 rows (the **Maximum Rows** setting). When a result is longer, it says "Showing the first 1,000 of N rows", and the buttons add **Only the rows shown are exported**. To export everything, raise **Maximum Rows** in **Settings**, or bring the table under the limit with a smaller **Readings per stream** or by grouping the readings.

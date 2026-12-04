@@ -16,7 +16,7 @@ Switching tabs does not lose your work. A query you were building is still there
 The Acquirium GUI tab is a grid of windows. Click a window's title to fold it up to its title bar, and click again to open it.
 
 - **Streams** lists every stream Acquirium records. A stream is one sensor's readings over time. Each row shows the newest reading with its unit, quantity kind and source. The list refreshes every few seconds, and the **Filter streams** box narrows it.
-- **Graph** draws the equipment your query matched, with lines showing how it connects. It stays empty until you press **Run** in the Query builder, and it redraws as you change the steps. Drag to move around it and scroll to zoom.
+- **Graph** draws the equipment your query matched, with lines showing how it connects. It stays empty until you press **Run** in the Query builder, and redraws when you press **Run** again or remove a step. Drag to move around it and scroll to zoom.
 - **Query builder** is where you ask questions, step by step, without writing code.
 - **Python** shows the question you built as a Python script that you can copy.
 - **Query results** shows the answer.

@@ -90,8 +90,9 @@ def entity_columns(table: pl.DataFrame) -> list[str]:
 
 def widen(table: pl.DataFrame, order: str) -> pl.DataFrame:
     """Narrow readings as one column per stream: 'time' and then 'Pump 1 | intake in flow rate', the columns of
-    one entity together and sorted by entity and then stream. A stream with no entity keeps its plain name. If two streams would get the same name (one property under two entities with
-    the same label), their property_id is added so no reading is dropped."""
+    one entity together and sorted by entity and then stream. A stream with no entity keeps its plain name. If two
+    streams would get the same name (one property under two entities with the same label), their property_id is
+    added so no reading is dropped."""
     entities = entity_columns(table)
     owner = pl.concat_list([pl.col(column) for column in entities]).list.drop_nulls().list.join(", ").fill_null("") if entities else pl.lit("")
     stream = pl.col("data_alias")
@@ -148,4 +149,5 @@ def shape_readings(table: pl.DataFrame, options: ResultOptions) -> pl.DataFrame:
     chronological = table.sort("time", maintain_order=True)
     # a stream has one unit, so it is no reason for another row; it is only shown beside its stream
     keys = [*entity_columns(table), *options.group_by, *([UNIT_COLUMN] if UNIT_COLUMN in table.columns and "data_alias" in options.group_by else [])]
-    return chronological.group_by(keys, maintain_order=True).agg(aggregates[options.aggregate].alias(name))
+    grouped = chronological.group_by(keys, maintain_order=True).agg(aggregates[options.aggregate].alias(name))
+    return grouped.sort(keys, nulls_last=True)  # Fixes: rows followed Acquirium's pull order, which changes between runs

@@ -57,6 +57,14 @@ describe('useDebouncedPost', () => {
     expect(result.current).toEqual({ state: 'ok', data: { got: { a: 2 } } })
   })
 
+  it('sends nothing while the body is null, for callers with nothing to ask yet', async () => {
+    const fetchMock = mockFetch(echo)
+    const { result } = renderHook(() => useDebouncedPost('/api/echo', null, 300))
+    await advance(1000)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(result.current).toEqual({ state: 'loading' })
+  })
+
   it('reports the backend error message', async () => {
     mockFetch({ 'POST /api/echo': { status: 422, body: { detail: 'bad steps' } } })
     const { result } = renderHook(() => useDebouncedPost('/api/echo', {}, 300))

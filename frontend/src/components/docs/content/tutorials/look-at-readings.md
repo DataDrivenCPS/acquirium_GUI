@@ -6,7 +6,7 @@ A query first shows its **metadata**, which is what matched. To see the values t
 
 After you Run the query, press **View readings** in the Query results window. The button is greyed out when the query has no measurements step, because only measurements have readings.
 
-The table now shows each stream's newest readings. Every stream says which equipment it belongs to, so you can tell which pump a reading came from. The equipment's name is on top of its streams, and each stream's name is under it.
+The table now shows each stream's newest readings. Every stream says which equipment it belongs to, so you can tell which pump a reading came from. The equipment's name is on top of its streams, and each stream's name is under it, with its unit in brackets when it has one. Times are in UTC, while the Streams window shows your local time.
 
 ## 2. The Data aggregation panel
 

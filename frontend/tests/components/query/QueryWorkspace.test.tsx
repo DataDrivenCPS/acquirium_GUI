@@ -60,7 +60,10 @@ describe('QueryWorkspace', () => {
     await userEvent.type(within(step(1, 'entity')).getByLabelText('Class'), 'tank')
     await userEvent.click(button('Add related entity'))
     expect(requestBodies(fetchMock, RUN)).toEqual([])
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/query/attributes'])
+    // Fixes: flaky in slow full runs. The Python window asks for its script once the steps pause for 300 ms, which a
+    // slow run reaches between keystrokes; that request is not a run, so it is left out here.
+    const others = fetchMock.mock.calls.map(([url]) => url).filter((url) => url !== '/api/query/python')
+    expect(others).toEqual(['/api/query/attributes'])
   })
 
   it('disables Run until there is a step', async () => {
@@ -250,11 +253,51 @@ describe('QueryWorkspace', () => {
     expect(requestBodies(fetchMock, RUN)[2]).toEqual({ steps: [expect.objectContaining({ cls: 'Pumps' })] })
   })
 
+  it('drops the pick list once its text is edited away, so a stale pick cannot run the edited query', async () => {
+    const fetchMock = mockFetch({
+      ...routes,
+      [RUN]: { status: 400, body: { detail: "Several close matches for 'pump'", candidates: [PUMP, PIPE], text: 'pump', field: 'class' } },
+    })
+    render(<QueryWorkspace streams={[]} />)
+    await userEvent.click(button('Add entity'))
+    const cls = within(step(1, 'entity')).getByLabelText('Class')
+    await userEvent.type(cls, 'pump')
+    await userEvent.click(button('Run'))
+    await within(builder()).findByRole('list', { name: 'Closest matches' })
+
+    await userEvent.clear(cls)
+    await userEvent.type(cls, 'tank')
+    expect(within(builder()).queryByRole('list', { name: 'Closest matches' })).not.toBeInTheDocument()
+    expect(within(builder()).queryByRole('alert')).not.toBeInTheDocument()
+    expect(requestBodies(fetchMock, RUN)).toHaveLength(1)
+  })
+
+  it('never asks for the Python script while there are no steps (the backend refuses an empty query)', async () => {
+    const fetchMock = mockFetch({ ...routes, 'POST /api/query/python': { body: { python: 'print(1)' } } })
+    render(<QueryWorkspace streams={[]} />)
+    await userEvent.click(button('Add entity'))
+    await within(screen.getByRole('region', { name: 'Python' })).findByText('print(1)')
+    await userEvent.click(within(step(1, 'entity')).getByRole('button', { name: 'Remove step' }))
+    await new Promise((resolve) => setTimeout(resolve, 400)) // longer than the Python window's 300 ms debounce
+    expect(requestBodies(fetchMock, 'POST /api/query/python')).toEqual([{ steps: [expect.objectContaining({ kind: 'entity' })] }])
+  })
+
+  it('does not take a negative Max depth, which the backend would refuse', async () => {
+    mockFetch(routes)
+    render(<QueryWorkspace streams={[]} />)
+    await userEvent.click(button('Add related entity'))
+    const depth = within(step(1, 'related')).getByLabelText('Max depth')
+    await userEvent.type(depth, '-1')
+    expect(depth).toHaveValue(null)
+    await userEvent.type(depth, '2')
+    expect(depth).toHaveValue(2)
+  })
+
   it('tells the user that Via takes plain words', async () => {
     mockFetch(routes)
     render(<QueryWorkspace streams={[]} />)
     await userEvent.click(button('Add related entity'))
-    expect(within(step(1, 'related')).getByLabelText('Via')).toHaveAttribute('placeholder', 'e.g. feeds (blank: any)')
+    expect(within(step(1, 'related')).getByLabelText('Via')).toHaveAttribute('placeholder', 'e.g. connected to (blank: any)')
   })
 
   it.each([
@@ -371,7 +414,7 @@ describe('QueryWorkspace', () => {
     await userEvent.click(button('Add entity'))
     await userEvent.click(within(step(1, 'entity')).getByRole('button', { name: 'Add filter' }))
     const filter = within(step(1, 'entity'))
-    await waitFor(() => expect(within(filter.getByLabelText('Filter attribute')).getAllByRole('option')).toHaveLength(2))
+    await waitFor(() => expect(within(filter.getByLabelText('Filter attribute')).getAllByRole('option')).toHaveLength(1)) // unit is data-only
     await userEvent.selectOptions(filter.getByLabelText('Filter attribute'), 'medium') // not the failing attribute
     await userEvent.type(filter.getByLabelText('Filter value'), 'pump')
     await userEvent.click(button('Run'))

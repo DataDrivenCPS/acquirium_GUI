@@ -61,5 +61,8 @@ describe('toFormat and exportFileName', () => {
     expect(exportFileName('readings', 'txt', 'a/b:c*?"<>|', day)).toBe('abc.txt')
     expect(exportFileName('readings', 'csv', '   ', day)).toBe('query-readings-2026-11-08.csv')
     expect(exportFileName('readings', 'csv', '.csv', day)).toBe('query-readings-2026-11-08.csv')
+    // leading and trailing dots are dropped: browsers strip them, so '...' was saved as 'csv.csv'
+    expect(exportFileName('readings', 'csv', '...', day)).toBe('query-readings-2026-11-08.csv')
+    expect(exportFileName('readings', 'csv', '.plant run.', day)).toBe('plant run.csv')
   })
 })
