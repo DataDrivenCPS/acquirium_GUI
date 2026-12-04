@@ -1,59 +1,47 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import CollapseToggle from '../layout/CollapseToggle'
-import { docContent } from './docsContent'
-import { DOC_SECTIONS, type DocPage, type DocSection } from './docsIndex'
-import Markdown from './Markdown'
+import { TUTORIAL_VIDEOS, WIKI_URL } from './docsIndex'
+import VideoCard from './VideoCard'
 import './DocumentationView.css'
 
-// One page in a section's list. A page whose text is bundled is a button that opens and closes its text, shown as
-// formatted text (see Markdown.tsx); any other page is only listed by its title.
-function DocsPage({ page }: { page: DocPage }) {
-  const [collapsed, setCollapsed] = useState(true)
-  const textId = useId()
-  const text = docContent(page.path)
-  if (text === null) return <li>{page.title}</li>
+// A section of the page: its title is a button that opens and closes what is under it
+function DocsSection({ title, children }: { title: string; children: ReactNode }) {
+  const [collapsed, setCollapsed] = useState(false) // both sections hold little, so they start open
+  const bodyId = useId() // a page-unique id, so the button can say which element it controls
   return (
-    <li>
-      <CollapseToggle label={page.title} collapsed={collapsed} controls={textId} onToggle={() => setCollapsed(!collapsed)} />
-      <div id={textId} className="doc-text" hidden={collapsed}>
-        <Markdown text={text} />
-      </div>
-    </li>
-  )
-}
-
-// One section of the documentation: its title is a button that opens and closes the list of its pages
-function DocsSection({ section }: { section: DocSection }) {
-  const [collapsed, setCollapsed] = useState(true)
-  const listId = useId() // a page-unique id, so the button can say which element it controls
-  return (
-    <section aria-label={section.title} className="docs-section">
+    <section aria-label={title} className="docs-section">
       <h3>
-        <CollapseToggle label={section.title} collapsed={collapsed} controls={listId} onToggle={() => setCollapsed(!collapsed)} />
+        <CollapseToggle label={title} collapsed={collapsed} controls={bodyId} onToggle={() => setCollapsed(!collapsed)} />
       </h3>
-      {/* hidden, not removed, like the windows' contents */}
-      <div id={listId} hidden={collapsed}>
-        <p className="muted">{section.description}</p>
-        <ul>
-          {section.pages.map((page) => (
-            <DocsPage key={page.path} page={page} />
-          ))}
-        </ul>
+      {/* hidden, not removed, like the windows' contents, so a video keeps its place while the section is closed */}
+      <div id={bodyId} hidden={collapsed}>
+        {children}
       </div>
     </section>
   )
 }
 
-// The Documentation tab (the page's heading is the tab's name, in App.tsx): the documentation in three collapsible sections (tutorials, explanations
-// and reference pages). The pages are listed by title (see docsIndex.ts); the tutorials open to show
-// their text (see docsContent.ts). The other sections' pages, and the runnable walkthroughs over the example
-// data, come next.
+// The Documentation tab (the page's heading is the tab's name, in App.tsx): the tutorial videos, right under
+// Tutorials, and under Reference a link to the wiki (see docsIndex.ts to change either).
 function DocumentationView() {
   return (
     <section aria-label="Documentation" className="docs-view">
-      {DOC_SECTIONS.map((section) => (
-        <DocsSection key={section.id} section={section} />
-      ))}
+      <DocsSection title="Tutorials">
+        {TUTORIAL_VIDEOS.length === 0 ? (
+          <p className="muted">Tutorial videos will appear here.</p>
+        ) : (
+          TUTORIAL_VIDEOS.map((video) => <VideoCard key={video.src} video={video} />)
+        )}
+      </DocsSection>
+      <DocsSection title="Reference">
+        <p>
+          View the{' '}
+          <a href={WIKI_URL} target="_blank" rel="noreferrer">
+            wiki
+          </a>{' '}
+          for reference pages
+        </p>
+      </DocsSection>
     </section>
   )
 }
