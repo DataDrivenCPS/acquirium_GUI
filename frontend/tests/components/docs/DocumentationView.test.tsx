@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import DocumentationView from '../../../src/components/docs/DocumentationView'
-import { WIKI_URL } from '../../../src/components/docs/docsIndex'
+import { TUTORIAL_VIDEOS, WIKI_URL } from '../../../src/components/docs/docsIndex'
 import VideoCard from '../../../src/components/docs/VideoCard'
 import { videoSource } from '../../../src/components/docs/video'
 
@@ -16,9 +16,12 @@ describe('DocumentationView', () => {
     }
   })
 
-  it('says the tutorial videos are coming while there are none', () => {
+  it('shows a card for every tutorial video', () => {
     render(<DocumentationView />)
-    expect(within(screen.getByRole('region', { name: 'Tutorials' })).getByText('Tutorial videos will appear here.')).toBeVisible()
+    const tutorials = within(screen.getByRole('region', { name: 'Tutorials' }))
+    for (const video of TUTORIAL_VIDEOS) {
+      expect(tutorials.getByRole('heading', { name: video.title })).toBeVisible()
+    }
   })
 
   it('links the wiki under Reference, opening in a new tab', () => {
