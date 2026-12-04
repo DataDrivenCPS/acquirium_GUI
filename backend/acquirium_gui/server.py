@@ -15,6 +15,7 @@ from acquirium_gui.settings import SETTINGS_FILE, Settings
 from acquirium_gui.query_builder import QuerySpec, ResolveRequest, ResultOptions, query_attributes, resolve_text, run_query, run_streams, to_python
 from acquirium_gui.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
 from acquirium_gui.streams import has_streams, live_streams
+from acquirium_gui.graph import matched_graph
 
 logger = logging.getLogger(__name__)
 
@@ -215,6 +216,15 @@ def query_streams(request: StreamsRequest):
     except ValueError as error:
         if request.options.view == "metadata" and not has_streams(acq):
             return {"source": "sample", **SAMPLE_QUERY_RESULT}
+        return rejected(error)
+    return {"source": "live", **result}
+
+# The graph of the equipment the query builder steps match, and the connections between them
+@app.post("/graph")
+def graph_for_steps(spec: QuerySpec):
+    try:
+        result = matched_graph(acq, spec)
+    except ValueError as error:
         return rejected(error)
     return {"source": "live", **result}
 

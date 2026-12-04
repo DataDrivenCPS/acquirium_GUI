@@ -263,6 +263,15 @@ def run_query(acq: Any, spec: QuerySpec) -> dict:
     Raises ValueError for an empty spec, ResolutionError (a ValueError) for class text or a filter value
     that does not match confidently, and Acquirium itself raises ValueError for queries it rejects. The backend turns ValueError into HTTP 400.
     """
+    query = build_query(acq, spec)
+    if spec.options.view == "readings":
+        table = shape_readings(pull_readings(query, spec.options), spec.options)
+    else:
+        table = query.metadata()
+    return table_result(table)
+
+def build_query(acq: Any, spec: QuerySpec) -> Any:
+    """The Acquirium query for the steps, after checking them. Raises what run_query raises."""
     if not spec.steps:
         raise ValueError("Add at least one step before running the query")
     _check_text(acq, spec)
@@ -274,11 +283,7 @@ def run_query(acq: Any, spec: QuerySpec) -> dict:
     if spec.options.view == "readings" and not any(isinstance(step, MeasurementStep) for step in spec.steps):
         raise ValueError("Readings are the values of measurements: add a measurement step, or switch to metadata")
     query = apply_calls(acq.query(), calls)
-    if spec.options.view == "readings":
-        table = shape_readings(pull_readings(query, spec.options), spec.options)
-    else:
-        table = query.metadata()
-    return table_result(table)
+    return query
 
 def table_result(table: Any) -> dict:
     """A table as the page receives it: its columns, at most the max_rows setting's rows (every cell text or None), the full row count and whether rows were cut."""

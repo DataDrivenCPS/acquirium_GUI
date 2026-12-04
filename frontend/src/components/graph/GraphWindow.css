@@ -1,0 +1,21 @@
+/* Settings for the visual aspects of the graph panel */ 
+.graph-canvas {
+  width: 100%;
+  height: 360px;
+}
+
+/* Hides the dots React Flow draws for where edges attach, looks cleaner */
+.graph-canvas .react-flow__handle {
+  opacity: 0;
+}
+
+/* Font settings inside nodes */
+.graph-canvas .react-flow__node {
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;      /* vertical centering */
+  justify-content: center;  /* horizontal centering */
+  text-align: center;       /* keeps wrapped lines centered too */
+}
+
