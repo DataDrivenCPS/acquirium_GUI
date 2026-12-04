@@ -1,9 +1,9 @@
 from pathlib import Path
 from types import SimpleNamespace
 from fastapi.testclient import TestClient
-from src.server import app
+from acquirium_gui.server import app
 import pytest
-import src.server as server
+import acquirium_gui.server as server
 
 # Sample payloads in the shapes Acquirium 0.4.0a8 returns
 EMBEDDING_STATUS = {
@@ -40,12 +40,21 @@ def test_graph_status(api):
     assert response.status_code == 200
     assert response.json() == GRAPH_STATUS
 
-# Asserts that runtime info reports no config (Acquirium's built-in defaults) and Acquirium's address
+# Asserts that runtime info reports no config (Acquirium's built-in defaults), Acquirium's address, and that
+# Acquirium manages its own server process (managed) when it was not given an address to attach to
 @pytest.mark.fast
 def test_runtime_info_without_config(api):
     response = api.get("/runtime-info")
     assert response.status_code == 200
     assert response.json() == {"config": None, "acquirium_address": ACQUIRIUM_ADDRESS, "mode": "managed"}
+
+# Asserts that runtime info reports attached mode when Acquirium connects to an already running server
+@pytest.mark.fast
+def test_runtime_info_attached_mode(api, monkeypatch):
+    monkeypatch.setattr(server, "attached", True)
+    response = api.get("/runtime-info")
+    assert response.status_code == 200
+    assert response.json()["mode"] == "attached"
 
 # Asserts that runtime info reports the loaded config as an absolute path
 @pytest.mark.fast

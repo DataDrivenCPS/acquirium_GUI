@@ -6,6 +6,7 @@ import PythonWindow from './PythonWindow'
 import QueryBuilderWindow, { type RunError } from './QueryBuilderWindow'
 import QueryResultsWindow from './QueryResultsWindow'
 import { fillPick, stepsContainText, toRequest } from './steps'
+import GraphWindow from '../graph/GraphWindow'
 
 // The three query windows. This component owns the steps being built and the result options: the builder
 // edits the steps, and Run sends them to POST /api/query/run for the results window. A run shows the metadata
@@ -16,7 +17,8 @@ import { fillPick, stepsContainText, toRequest } from './steps'
 // (POST /api/query/streams) in the same results window, and View readings and the aggregation panel work on
 // them too. Pressing Run in the builder takes the results back to the builder's query. The builder's steps are
 // kept either way, and clearing the picks leaves the last results showing.
-// The Python window is still a stub: it will show the same steps as a Python script
+// The Python window shows the same steps as a Python script for the query
+// The Graph window shows the query steps as a graph visualization which maps connections in the plant
 // (POST /api/query/python, see hooks/useDebouncedPost).
 function QueryWorkspace({ streams }: { streams: string[] }) {
   const [steps, setSteps] = useState<QueryStep[]>([])
@@ -29,9 +31,12 @@ function QueryWorkspace({ streams }: { streams: string[] }) {
   const [streamsError, setStreamsError] = useState<string | null>(null) // why the picked streams could not be shown
   const latest = useRef(0) // the newest request; an answer to an older one (picks change faster than the backend answers) is dropped
   const hasMeasurements = steps.some((step) => step.kind === 'measurement') // only measurements have readings
+  const [graphSteps, setGraphSteps] = useState<QueryStep[] | null>(null) // the steps of the last Run, for the graph window; null before any Run
+
 
   // Runs `toRun` with `used` options (a pick runs the steps it has just changed, which state does not hold yet)
   async function run(toRun: QueryStep[], used: ResultOptions = options) {
+    setGraphSteps(toRun)
     await send('builder', '/api/query/run', { steps: toRequest(toRun), options: toOptionsRequest(used) }, used)
   }
 
@@ -87,6 +92,10 @@ function QueryWorkspace({ streams }: { streams: string[] }) {
   // it came from, so it stays only while some step still holds its text (an error with no text goes at once).
   function editSteps(next: QueryStep[]) {
     setSteps(next)
+    // Removing a step updates the graph at once (adding or editing waits for Run, since half-typed steps are often incomplete)
+    if (graphSteps !== null && next.length < steps.length) {
+      setGraphSteps(next.length === 0 ? null : next)
+    }
     if (error && next.length < steps.length && (error.text === null || !stepsContainText(next, error.text))) setError(null)
     if (source === 'builder' && options.view === 'readings') {
       setOptions(DEFAULT_OPTIONS)
@@ -116,6 +125,7 @@ function QueryWorkspace({ streams }: { streams: string[] }) {
   return (
     // <>...</> adds no element, so each window is placed directly in the operator grid
     <>
+      <GraphWindow steps={graphSteps} />
       <QueryBuilderWindow steps={steps} onChange={editSteps} onRun={() => void run(steps)} running={running} error={error} onPick={pick} />
       <PythonWindow steps={steps} />
       <QueryResultsWindow
@@ -130,6 +140,7 @@ function QueryWorkspace({ streams }: { streams: string[] }) {
         onBackToMetadata={backToMetadata}
         label={source === 'streams' ? `${streams.length} ${streams.length === 1 ? 'stream' : 'streams'} selected` : null}
         error={source === 'streams' ? streamsError : null}
+        
       />
     </>
   )

@@ -1,4 +1,4 @@
-/* The page header: the title on the left, the status button pushed to the right end */
+/* The page header: the title on the left, the status and settings buttons pushed to the right end */
 .app-header {
   display: flex;
   align-items: center;
@@ -12,6 +12,13 @@
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+/* The two header buttons, side by side */
+.app-header-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* The sidebar (when open) beside the page's content, under the header */

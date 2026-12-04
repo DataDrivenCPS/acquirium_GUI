@@ -2,7 +2,7 @@ from datetime import datetime
 from types import SimpleNamespace
 import polars as pl
 import pytest
-from src.query_builder import ResultOptions, run_streams
+from acquirium_gui.query_builder import ResultOptions, run_streams
 
 # run_streams answers a click in the streams window: the metadata of the chosen streams, or their readings.
 # The chosen points are matched against Acquirium's tables and never written into a query.
@@ -14,7 +14,7 @@ METADATA = pl.DataFrame({
 })
 NARROW = pl.DataFrame({
     "data_alias": ["flow", "flow", "temp", "temp", "other"],
-    "point_id": ["ns1:flow", "ns1:flow", "ns1:temp", "ns1:temp", "ns1:other"],
+    "property_id": ["ns1:flow", "ns1:flow", "ns1:temp", "ns1:temp", "ns1:other"],
     "time": [datetime(2026, 1, 1, 0), datetime(2026, 1, 1, 1), datetime(2026, 1, 1, 0), datetime(2026, 1, 1, 1), datetime(2026, 1, 1, 0)],
     "value_numeric": [1.0, 3.0, 10.0, 20.0, 7.0],
     "value_text": [None, None, None, None, None],
@@ -108,7 +108,7 @@ def test_readings_leave_out_streams_that_were_not_chosen():
 @pytest.mark.fast
 def test_narrow_readings_have_a_row_per_reading():
     result = run_streams(acquirium(FakeQuery()), ["ns1:flow"], readings(shape="narrow"))
-    assert result["columns"] == ["data_alias", "point_id", "time", "value_numeric", "value_text"]
+    assert result["columns"] == ["data_alias", "property_id", "time", "value_numeric", "value_text"]
     assert result["total_rows"] == 2
 
 # Asserts that grouping and aggregating work on the chosen streams like they do for the builder

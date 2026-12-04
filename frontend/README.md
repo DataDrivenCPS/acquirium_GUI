@@ -1,8 +1,8 @@
 # Frontend
 
 The operator page: a React + TypeScript + Vite app. It reads everything from the backend through
-relative `/api/...` URLs, which Vite's dev server proxies to `http://127.0.0.1:8000` with the `/api`
-prefix removed (see `vite.config.ts`).
+relative `/api/...` URLs, which Vite's dev server proxies to `http://127.0.0.1:8000` unchanged: the
+backend serves its API under `/api` (see `vite.config.ts`).
 
 This folder's `package.json` is also the project's launcher: `npm install` here sets up the Python
 environments too, and `npm run dev` starts the backend along with the page. See the
@@ -10,16 +10,20 @@ environments too, and `npm run dev` starts the backend along with the page. See 
 
 ## Scripts
 
+Run every command from this folder; there is no `package.json` anywhere else.
+
 | Command | What it does |
 | --- | --- |
 | `npm install` | Installs packages, then runs `uv sync` for `../backend` |
 | `npm run dev` | Backend on :8000 and the page on :5173 together; Ctrl+C once stops both |
 | `npm run dev:web` / `npm run dev:api` | Only the page / only the backend |
+| `npm start` | Builds the page, then serves it and the API from the backend alone on :8000 (flags after `--` go to the backend) |
 | `npm test` | Backend (fast), then frontend tests |
 | `npm run test:frontend` | Frontend tests once (Vitest) |
 | `npm run test:watch` | Frontend tests, re-run on every save |
 | `npm run test:backend` | The fast Python tests |
-| `npm run build` | Type-checks the app and the tests (`tsc -b`), then builds `dist/` |
+| `npm run build` | Type-checks the app and the tests (`tsc -b`), then builds the page into `../backend/acquirium_gui/web/` (generated, gitignored) |
+| `npm run build:wheel` | `npm run build`, then builds the installable wheel into `../backend/dist/` |
 | `npm run lint` | oxlint |
 
 `npm run dev` starts Vite with `node node_modules/vite/bin/vite.js` rather than `vite`. On Windows
@@ -32,7 +36,7 @@ the `vite` command is a batch file, and Ctrl+C makes `cmd.exe` stop to ask "Term
 src/
   App.tsx, App.css        header (title + status button, top right) over the operator grid. Grid rows (App.css):
                           streams | graph, builder | python, results, drivers
-  api/types.ts            shapes of the backend's JSON; keep in sync with backend/src/server.py
+  api/types.ts            shapes of the backend's JSON; keep in sync with backend/acquirium_gui/server.py
   api/http.ts             postJson(): POST helper with readable errors (ApiError)
   format.ts               formatValue, formatTime
   hooks/                  usePolledJson (GET every 3 s; failures before its first success are 'starting',
@@ -177,7 +181,7 @@ How the readings view and its aggregation panel are covered (see the root README
 | `readableStream`: drops the node part ... keeps acronyms | A label with no where and what keeps only its own words, and `PXR` and `RO` stay as written. |
 | `readableStream`: still shortens a label that has no node part | A label without the double underscore is still reshaped. |
 | `readableStream`: keeps the entity in front of the stream exactly as it is named | `Pump 1 \| ...__intake in flow rate` becomes `Pump 1 \| Intake In (Flow Rate)`; the entity is never shortened or recapitalized. |
-| `readableHeaders`: names the fixed columns in plain words | `time`, `data_alias`, `point_id`, `value_numeric` and `value_text` get plain names. |
+| `readableHeaders`: names the fixed columns in plain words | `time`, `data_alias`, `property_id`, `value_numeric` and `value_text` get plain names. |
 | `readableHeaders`: names a summary column after its aggregate | `mean(value)` becomes `Mean Value`, and `count` becomes `Count`. |
 | `readableHeaders`: shortens the stream columns | Stream columns are shortened while Time stays. |
 | `readableHeaders`: tells a stream going in from one coming out of the same thing | `brine in` and `brine out` stay different headers. |

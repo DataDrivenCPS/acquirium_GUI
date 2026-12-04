@@ -3,8 +3,9 @@ from types import SimpleNamespace
 import polars as pl
 import pytest
 from pydantic import ValidationError
-from src.query_builder import QuerySpec, run_query
-from src.query_builder.shaping import DEFAULT_READINGS_LIMIT, MAX_READINGS_LIMIT, ResultOptions, shape_readings
+from acquirium_gui.query_builder import QuerySpec, run_query
+from acquirium_gui.query_builder.query_spec import Call, _with_units
+from acquirium_gui.query_builder.shaping import DEFAULT_READINGS_LIMIT, MAX_READINGS_LIMIT, ResultOptions, shape_readings
 
 # Result options shape what a run returns: the metadata table (default) or the readings (timeseries values)
 # of the matched streams, with a row limit, an order, a wide or narrow layout and an optional group-by.
@@ -15,7 +16,7 @@ def spec(options=None, *steps):
 METADATA = pl.DataFrame({"pump": ["a", "b", "c", "d"], "medium": ["water", "brine", "water", "water"]})
 NARROW = pl.DataFrame({
     "data_alias": ["flow", "flow", "temp", "temp"],
-    "point_id": ["ns:flow", "ns:flow", "ns:temp", "ns:temp"],
+    "property_id": ["ns:flow", "ns:flow", "ns:temp", "ns:temp"],
     "time": [datetime(2026, 1, 1, 0), datetime(2026, 1, 1, 1), datetime(2026, 1, 1, 0), datetime(2026, 1, 1, 1)],
     "value_numeric": [1.0, 3.0, 10.0, 20.0],
     "value_text": [None, None, None, None],
@@ -83,10 +84,25 @@ def test_metadata_view_rejects_shaping(change):
 
 # ---------- readings view ----------
 
-# Asserts that narrow readings without a group-by come back as pulled
+# Asserts that narrow readings without a group-by are sorted by time across streams, newest first when order is desc
 @pytest.mark.fast
-def test_readings_narrow_without_group_by_are_returned_as_pulled():
-    assert shape_readings(NARROW, ResultOptions(view="readings", shape="narrow")).equals(NARROW)
+def test_readings_narrow_are_sorted_by_time_newest_first_for_desc():
+    shaped = shape_readings(NARROW, ResultOptions(view="readings", shape="narrow", order="desc"))
+    assert shaped["time"].to_list() == sorted(NARROW["time"].to_list(), reverse=True)
+    assert shaped.columns == NARROW.columns and shaped.height == NARROW.height
+
+# Asserts that narrow readings are oldest first for asc, even when they were pulled newest first
+@pytest.mark.fast
+def test_readings_narrow_are_sorted_by_time_oldest_first_for_asc():
+    pulled = NARROW.sort("time", descending=True)
+    shaped = shape_readings(pulled, ResultOptions(view="readings", shape="narrow", order="asc"))
+    assert shaped["time"].to_list() == sorted(NARROW["time"].to_list())
+
+# Asserts that readings with the same time keep the order they were pulled in, so one stream's readings stay together
+@pytest.mark.fast
+def test_readings_narrow_sort_keeps_pulled_order_for_equal_times():
+    shaped = shape_readings(NARROW, ResultOptions(view="readings", shape="narrow", order="asc"))
+    assert shaped["data_alias"].to_list() == ["flow", "temp", "flow", "temp"]
 
 # Asserts that wide readings are one column per stream, newest first when asked, with the values as text
 @pytest.mark.fast
@@ -116,7 +132,7 @@ def test_readings_group_by_count():
 # Asserts that readings can only be grouped by the columns of the narrow layout that identify a stream
 @pytest.mark.fast
 def test_readings_group_by_unknown_column_is_rejected():
-    with pytest.raises(ValueError, match="data_alias, point_id"):
+    with pytest.raises(ValueError, match="data_alias, property_id"):
         shape_readings(NARROW, ResultOptions(view="readings", group_by=["time"]))
 
 # Asserts that an empty pull stays an empty table instead of failing on missing columns
@@ -127,12 +143,14 @@ def test_readings_empty_pull_with_group_by_is_empty():
 
 # ---------- run_query ----------
 
-# Asserts that the readings view pulls data with the limit and order that were asked for and lays it out wide
+# Asserts that the readings view pulls data with the limit and order that were asked for and lays it out wide.
+# cast_value is "float", not "str": "str" moves every number into value_text, so value_numeric is null and every
+# aggregate (min, max, mean, sum) comes back empty
 @pytest.mark.fast
 def test_run_query_readings_passes_limit_and_order():
     query = FakeQuery()
     result = run_query(acquirium(query), spec({"view": "readings", "limit": 50, "order": "asc", "shape": "wide"}))
-    assert query.data_calls == [{"cast_value": "str", "limit": 50, "order": "asc"}]
+    assert query.data_calls == [{"cast_value": "float", "limit": 50, "order": "asc"}]
     assert result["columns"] == ["time", "flow", "temp"]
     assert result["rows"][0] == ["2026-01-01 00:00:00", "1.0", "10.0"]  # every cell is text, like the metadata table
     assert result["total_rows"] == 2 and result["truncated"] is False
@@ -155,7 +173,7 @@ def test_run_query_readings_default_order_is_newest_first():
 @pytest.mark.fast
 def test_run_query_readings_narrow_has_a_row_per_reading():
     result = run_query(acquirium(FakeQuery()), spec({"view": "readings", "shape": "narrow"}))
-    assert result["columns"] == ["data_alias", "point_id", "time", "value_numeric", "value_text"]
+    assert result["columns"] == ["data_alias", "property_id", "time", "value_numeric", "value_text"]
     assert result["total_rows"] == 4
 
 # Asserts that grouping readings works whatever shape was chosen, since only the narrow layout can be grouped
@@ -194,7 +212,7 @@ def test_readings_first_and_last_follow_time_not_pull_order():
 # Two pumps that each have a stream with the same name: without the entity their readings cannot be told apart
 PUMP_NARROW = pl.DataFrame({
     "data_alias": ["flow", "flow", "flow", "flow"],
-    "point_id": ["ns:flow-1", "ns:flow-2", "ns:flow-1", "ns:flow-2"],
+    "property_id": ["ns:flow-1", "ns:flow-2", "ns:flow-1", "ns:flow-2"],
     "time": [datetime(2026, 1, 1, 0), datetime(2026, 1, 1, 0), datetime(2026, 1, 1, 1), datetime(2026, 1, 1, 1)],
     "value_numeric": [1.0, 100.0, 3.0, 300.0],
     "value_text": [None, None, None, None],
@@ -212,7 +230,7 @@ def pump_query(**overrides):
 @pytest.mark.fast
 def test_run_query_narrow_readings_name_their_entity():
     result = run_query(acquirium(pump_query()), spec({"view": "readings", "shape": "narrow", "order": "asc"}))
-    assert result["columns"] == ["Pump", "data_alias", "point_id", "time", "value_numeric", "value_text"]
+    assert result["columns"] == ["Pump", "data_alias", "property_id", "time", "value_numeric", "value_text"]
     assert [row[:3] for row in result["rows"]] == [["Pump 1", "flow", "ns:flow-1"], ["Pump 2", "flow", "ns:flow-2"]] * 2
 
 # Asserts that an entity without a label is shown by its readable identifier instead of being left blank
@@ -240,14 +258,14 @@ def test_run_query_group_by_stream_keeps_entities_apart():
 @pytest.mark.fast
 def test_stream_under_two_entities_appears_for_each():
     shared = PUMP_METADATA.with_columns(pl.Series("Pump_data", ["ns:flow-1", "ns:flow-1"]))
-    narrow = PUMP_NARROW.filter(pl.col("point_id") == "ns:flow-1")
+    narrow = PUMP_NARROW.filter(pl.col("property_id") == "ns:flow-1")
     result = run_query(acquirium(pump_query(narrow=narrow, metadata=shared)), spec({"view": "readings", "shape": "narrow"}))
     assert sorted({row[0] for row in result["rows"]}) == ["Pump 1", "Pump 2"]
     assert result["total_rows"] == 4
 
-# Asserts that two different streams that would get the same wide column name are kept apart by their point id
+# Asserts that two different streams that would get the same wide column name are kept apart by their property id
 @pytest.mark.fast
-def test_wide_columns_with_the_same_name_keep_their_point_id():
+def test_wide_columns_with_the_same_name_keep_their_property_id():
     twins = PUMP_METADATA.with_columns(pl.Series("Pump.label", ["Pump 1", "Pump 1"]))
     result = run_query(acquirium(pump_query(metadata=twins)), spec({"view": "readings", "shape": "wide", "order": "asc"}))
     assert result["columns"] == ["time", "Pump 1 | flow [ns:flow-1]", "Pump 1 | flow [ns:flow-2]"]
@@ -256,7 +274,7 @@ def test_wide_columns_with_the_same_name_keep_their_point_id():
 @pytest.mark.fast
 def test_readings_without_an_entity_step_have_no_entity_columns():
     result = run_query(acquirium(FakeQuery()), spec({"view": "readings", "shape": "narrow"}))
-    assert result["columns"] == ["data_alias", "point_id", "time", "value_numeric", "value_text"]
+    assert result["columns"] == ["data_alias", "property_id", "time", "value_numeric", "value_text"]
 
 # Asserts that a stream is named by its own label, not by the alias of its measurement node, in the wide and narrow layouts
 @pytest.mark.fast
@@ -278,7 +296,7 @@ def test_stream_without_a_label_keeps_its_alias():
 def test_wide_columns_are_grouped_by_entity():
     points = ["ns:a", "ns:x", "ns:b", "ns:y"]  # pump 1 stream a, pump 2 stream x, pump 1 stream b, pump 2 stream y
     narrow = pl.DataFrame({
-        "data_alias": ["Pump_data"] * 4, "point_id": points,
+        "data_alias": ["Pump_data"] * 4, "property_id": points,
         "time": [datetime(2026, 1, 1)] * 4, "value_numeric": [1.0, 2.0, 3.0, 4.0], "value_text": [None] * 4,
     })
     metadata = pl.DataFrame({
@@ -288,3 +306,46 @@ def test_wide_columns_are_grouped_by_entity():
     result = run_query(acquirium(FakeQuery(narrow=narrow, metadata=metadata)), spec({"view": "readings", "shape": "wide"}))
     assert result["columns"] == ["time", "Pump 1 | a", "Pump 1 | b", "Pump 2 | x", "Pump 2 | y"]
     assert result["rows"] == [["2026-01-01 00:00:00", "1.0", "3.0", "2.0", "4.0"]]
+
+# ---------- units ----------
+
+# the same two pumps, now with the unit of each flow stream in the metadata table
+UNIT_METADATA = PUMP_METADATA.with_columns(pl.Series("Pump_data.unit", ["unit:M3-PER-HR", "unit:BAR"]))
+
+# Asserts that wide column names carry each stream's unit, by its short name
+@pytest.mark.fast
+def test_wide_columns_carry_the_unit():
+    result = run_query(acquirium(pump_query(metadata=UNIT_METADATA)), spec({"view": "readings", "shape": "wide", "order": "asc"}))
+    assert result["columns"] == ["time", "Pump 1 | flow [unit: M3-PER-HR]", "Pump 2 | flow [unit: BAR]"]
+
+# Asserts that a stream with no unit keeps its plain name while the others show theirs
+@pytest.mark.fast
+def test_stream_without_a_unit_keeps_its_plain_name():
+    partial = PUMP_METADATA.with_columns(pl.Series("Pump_data.unit", ["unit:BAR", None]))
+    result = run_query(acquirium(pump_query(metadata=partial)), spec({"view": "readings", "shape": "wide", "order": "asc"}))
+    assert result["columns"] == ["time", "Pump 1 | flow [unit: BAR]", "Pump 2 | flow"]
+
+# Asserts that the narrow layout gets a unit column after the usual ones, and that none appears without units
+@pytest.mark.fast
+def test_narrow_readings_get_a_unit_column_only_when_there_are_units():
+    with_units = run_query(acquirium(pump_query(metadata=UNIT_METADATA)), spec({"view": "readings", "shape": "narrow", "order": "asc"}))
+    assert with_units["columns"] == ["Pump", "data_alias", "property_id", "time", "value_numeric", "value_text", "unit"]
+    assert [row[-1] for row in with_units["rows"]] == ["M3-PER-HR", "BAR"] * 2
+    without = run_query(acquirium(pump_query()), spec({"view": "readings", "shape": "narrow"}))
+    assert "unit" not in without["columns"]
+
+# Asserts that grouping by stream shows the stream's unit beside it without splitting the stream into more rows
+@pytest.mark.fast
+def test_grouped_readings_show_the_unit_beside_the_stream():
+    result = run_query(acquirium(pump_query(metadata=UNIT_METADATA)), spec({"view": "readings", "group_by": ["data_alias"], "aggregate": "mean"}))
+    assert result["columns"] == ["Pump", "data_alias", "unit", "mean(value)"]
+    assert sorted(result["rows"]) == [["Pump 1", "flow", "M3-PER-HR", "2.0"], ["Pump 2", "flow", "BAR", "200.0"]]
+
+# Asserts that the readings view asks Acquirium for each measurement's unit, and never twice
+@pytest.mark.fast
+def test_readings_ask_for_the_unit_after_each_measurement():
+    calls = [Call("entity", ("s223:Pump",)), Call("include", ("label",)), Call("measurement"), Call("include", ("unit", "quantity_kind"))]
+    assert _with_units(calls) == [
+        Call("entity", ("s223:Pump",)), Call("include", ("label",)),
+        Call("measurement"), Call("include", ("unit",)), Call("include", ("quantity_kind",)),
+    ]

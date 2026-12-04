@@ -1,47 +1,74 @@
 import logging
-import os
+import threading
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import acquirium as acquirium_lib
-from src.config import load_config
-from src.drivers import live_drivers
-from src.query_builder import QuerySpec, ResolveRequest, ResultOptions, query_attributes, resolve_text, run_query, run_streams, to_python
-from src.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
-from src.streams import has_streams, live_streams
+from acquirium_gui.config import load_config
+from acquirium_gui.drivers import live_drivers
+import acquirium_gui.settings as settings_store
+from acquirium_gui.settings import SETTINGS_FILE, Settings
+from acquirium_gui.query_builder import QuerySpec, ResolveRequest, ResultOptions, query_attributes, resolve_text, run_query, run_streams, to_python
+from acquirium_gui.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
+from acquirium_gui.streams import has_streams, live_streams
+from acquirium_gui.graph import matched_graph
 
 logger = logging.getLogger(__name__)
 
-# Path to an Acquirium TOML config, relative to the server's working directory (backend/) or absolute.
-CONFIG_ENV_VAR = "ACQUIRIUM_GUI_CONFIG"
-# Used when CONFIG_ENV_VAR is unset and this file exists; otherwise Acquirium's built-in defaults apply.
+# Used when no --config is given and this file exists; otherwise Acquirium's built-in defaults apply.
 LOCAL_CONFIG_FILE = "acquirium.toml"
-# Address of an already running Acquirium server. When set, the GUI attaches to it instead of starting its own,
+
+# What the command line (acquirium_gui/__main__.py) asks for.
+# config: path to an Acquirium TOML, relative to the server's working directory (backend/) or absolute.
+# address: an already running Acquirium server. When set, the GUI attaches to it instead of starting its own,
 # and any config is ignored. The GUI never stops a server it did not start.
-ADDRESS_ENV_VAR = "ACQUIRIUM_GUI_ADDRESS"
+@dataclass(frozen=True)
+class StartupOptions:
+    address: str | None = None
+    config: str | None = None
+
+# Set by the launcher before the app starts; the lifespan reads it on startup
+startup_options = StartupOptions()
+
+# Reads the startup source from the options: (address, config_path). The address wins when both are set.
+def resolve_startup(options: StartupOptions):
+    if options.address:
+        if options.config:
+            logger.warning("--address is set, ignoring --config")
+        return options.address, None
+    config_path = options.config
+    if not config_path and Path(LOCAL_CONFIG_FILE).is_file():
+        config_path = LOCAL_CONFIG_FILE
+    return None, config_path
+
+# Where the user's settings are kept; tests point this at a temporary file
+SETTINGS_PATH = SETTINGS_FILE
 
 acq = None
 config = None
 attached = False
 
-# Reads the startup source from the environment: (address, config_path). The address wins when both are set.
-def resolve_startup(environ):
-    address = environ.get(ADDRESS_ENV_VAR)
-    if address:
-        if environ.get(CONFIG_ENV_VAR):
-            logger.warning("%s is set, ignoring %s", ADDRESS_ENV_VAR, CONFIG_ENV_VAR)
-        return address, None
-    config_path = environ.get(CONFIG_ENV_VAR)
-    if not config_path and Path(LOCAL_CONFIG_FILE).is_file():
-        config_path = LOCAL_CONFIG_FILE
-    return None, config_path
+# Held while settings are written and then put in force, so two requests at once cannot leave the file and the running settings disagreeing
+_settings_lock = threading.Lock()
+
+# Loads the saved settings into force (startup)
+def load_settings():
+    settings_store.use(settings_store.load(SETTINGS_PATH))
+
+# Writes the settings in force to the file (shutdown, and after every change)
+def save_settings():
+    with _settings_lock:
+        settings_store.save(settings_store.get(), SETTINGS_PATH)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global acq, config, attached
-    address, config_path = resolve_startup(os.environ)
+    load_settings()
+    address, config_path = resolve_startup(startup_options)
     if address:
         config = None
         acq = acquirium_lib.init(address=address)
@@ -52,6 +79,10 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        try:
+            save_settings()
+        except OSError:  # a failed write must not stop Acquirium from shutting down
+            logging.exception("Could not save settings at shutdown")
         # Acquirium stops only a server it started, so an attached server keeps running
         acquirium_lib.shutdown()
         acq = None
@@ -93,6 +124,30 @@ def runtime_info():
         "acquirium_address": acq.address,
         "mode": "attached" if attached else "managed",
     }
+
+# What the Settings window shows: the values in force, the defaults to reset to, and each value's allowed range
+def settings_payload():
+    return {"values": settings_store.get().model_dump(), "defaults": settings_store.DEFAULTS.model_dump(), "limits": settings_store.limits()}
+
+@app.get("/settings")
+def get_settings():
+    return settings_payload()
+
+# Saves new settings, then applies them to the next request, so they survive a restart; out-of-range values are a 422
+@app.put("/settings")
+def put_settings(new: Settings):
+    with _settings_lock:
+        settings_store.save(new, SETTINGS_PATH)  # first, so a failed write leaves the running settings as they were
+        settings_store.use(new)
+    return settings_payload()
+
+# Puts every setting back to its default
+@app.post("/settings/reset")
+def reset_settings():
+    with _settings_lock:
+        settings_store.save(settings_store.DEFAULTS, SETTINGS_PATH)
+        settings_store.use(settings_store.DEFAULTS)
+    return settings_payload()
 
 # Lists every stream with its newest reading; sample streams while Acquirium has none
 @app.get("/streams")
@@ -163,3 +218,33 @@ def query_streams(request: StreamsRequest):
             return {"source": "sample", **SAMPLE_QUERY_RESULT}
         return rejected(error)
     return {"source": "live", **result}
+
+# The graph of the equipment the query builder steps match, and the connections between them
+@app.post("/graph")
+def graph_for_steps(spec: QuerySpec):
+    try:
+        result = matched_graph(acq, spec)
+    except ValueError as error:
+        return rejected(error)
+    return {"source": "live", **result}
+
+# The built frontend: npm run build writes it into the package, and the wheel carries it, so serving it needs no Node
+DEFAULT_DIST = Path(__file__).resolve().parent / "web"
+
+# Wraps the API for production: the API under /api (the prefix the dev proxy strips) and the built frontend at /.
+# The wrapper owns the lifespan because a mounted app does not run its own; it reuses the API's, so Acquirium
+# starts and stops once. Without a built frontend only the API is served.
+def create_web_app(dist: Path = DEFAULT_DIST):
+    @asynccontextmanager
+    async def web_lifespan(web: FastAPI):
+        async with app.router.lifespan_context(app):
+            yield
+
+    web = FastAPI(lifespan=web_lifespan)
+    web.mount("/api", app)
+    if dist.is_dir():
+        # html=True serves index.html at /
+        web.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
+    else:
+        logger.warning("No built frontend at %s; serving the API only. Run `npm run build` in frontend/ to create it.", dist)
+    return web

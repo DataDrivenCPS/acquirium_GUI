@@ -8,8 +8,8 @@ uv run --extra dev python -m pytest -m slow   # integration tests that start rea
 uv run --extra dev python -m pytest           # both
 ```
 
-Tests must run with `backend/` as the working directory via `python -m pytest`, so `src.*` imports
-resolve. The query builder's tests are here too, in `test_query_spec.py`.
+Tests must run with `backend/` as the working directory via `python -m pytest`, so `acquirium_gui.*`
+imports resolve. The query builder's tests are here too, in `test_query_spec.py`.
 
 Our TDD workflow should be:
 - Write failing tests to ensure desired function implementation.
@@ -33,7 +33,7 @@ Tests that need real streams run against the WaterTAP seawater-ro data from the 
 How the pieces connect:
 
 1. `acq_repo.find_acquirium_repo()` finds your Acquirium clone. It uses the `ACQUIRIUM_REPO` environment variable if set, otherwise `~/Documents/Mines/Fall2026/acquirium`.
-2. `acq_repo.watertap_skip_reason()` checks the clone has the WaterTAP driver, `model.ttl`, the mapping JSON and at least one parquet file. If not, tests that use the `watertap_config` fixture are skipped with a message naming what is missing.
+2. `acq_repo.watertap_skip_reason()` checks the clone has the WaterTAP driver, the packaged `src/acquirium/examples/seawater_ro/model.ttl`, the mapping JSON and at least one parquet file. If not, tests that use the `watertap_config` fixture are skipped with a message naming what is missing.
 3. `config_stubs.WATERTAP_PARQUET` is a config template. `acq_repo.write_watertap_config()` fills in a free port and your clone's path, then writes `acquirium.toml` to a temp folder.
 4. The `watertap_config` fixture (`conftest.py`) runs steps 1 to 3 and returns the config path.
 
@@ -63,11 +63,19 @@ Make sure your test file names are prefixed with 'test_' so pytest can discover 
   `with`, so the startup code (which would start Acquirium) never runs.
 - `test_live_data.py` (slow) runs a real Acquirium with its system-metrics driver, so the streams and
   drivers routes are checked against live data.
+- `test_cli.py`: the `acquirium-gui` flags (`--address`, `--config`, `--host`, `--port`, `--dist`) and
+  that the old environment variables do nothing. uvicorn is replaced by a fake, so no server starts.
+- `test_static.py`: the production app serves the built page at `/` and the API under `/api`, with one
+  Acquirium start and stop, and still serves the API when there is no built page.
+- `test_packaging.py`: the wheel's settings (hatchling, the `acquirium-gui` command, the built page
+  included although git ignores it, a regular package). It reads `pyproject.toml`; it does not build a wheel.
+  `test_streams.py` and `test_streams_query.py` use fake tables in Acquirium's real 0.4.1 shape, so a
+  future rename in Acquirium makes them fail instead of passing on stale fakes.
 
 ## Result options tests
 
 All are `fast`. They check how a run's readings are shaped (limit, order, layout, group-by and aggregate; see
-[backend/src/query_builder/README.md](../src/query_builder/README.md)), with a fake Acquirium and no server.
+[backend/acquirium_gui/query_builder/README.md](../acquirium_gui/query_builder/README.md)), with a fake Acquirium and no server.
 
 `test_result_options.py`:
 
@@ -97,7 +105,7 @@ All are `fast`. They check how a run's readings are shaped (limit, order, layout
 | `test_run_query_wide_readings_put_the_entity_in_the_column_name` | Wide columns read `Pump 1 \| flow` and `Pump 2 \| flow`, so each pump's readings are in their own column. |
 | `test_run_query_group_by_stream_keeps_entities_apart` | Grouping by stream gives one row (and mean) per pump, not one over both pumps. |
 | `test_stream_under_two_entities_appears_for_each` | A stream that belongs to two entities is listed once for each. |
-| `test_wide_columns_with_the_same_name_keep_their_point_id` | Two different streams that would share a wide column name get their point id added, so no readings are dropped. |
+| `test_wide_columns_with_the_same_name_keep_their_property_id` | Two different streams that would share a wide column name get their property id added, so no readings are dropped. |
 | `test_readings_without_an_entity_step_have_no_entity_columns` | A measurements-only query returns the plain narrow columns. |
 | `test_wide_columns_are_grouped_by_entity` | All of an entity's wide columns sit together (entities in name order, streams in name order), so one heading spans them, even when its streams first have data in an interleaved order. |
 | `test_streams_are_named_by_their_label` | A stream is named by its own label (`intake in flow rate`), not by the alias of its measurement node, in wide and narrow layouts. |

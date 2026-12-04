@@ -6,19 +6,19 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 from fastapi.testclient import TestClient
-from src.config import ConfigError
-from src.query_builder import MAX_ROWS, RESOLVE_MIN_SCORE, QuerySpec, ResolutionError, resolve_text, run_query
-from src.server import app
+from acquirium_gui.config import ConfigError
+import acquirium_gui.settings as settings
+from acquirium_gui.query_builder import QuerySpec, ResolutionError, resolve_text, run_query
+from acquirium_gui.server import app
 from config_stubs import PORTED
 import polars as pl
 import pytest
 # import the module, not `acq`: acq is reassigned in the lifespan
-import src.server as server
+import acquirium_gui.server as server
 
-# Environment variable the launcher uses to hand the server a config path
-CONFIG_ENV = "ACQUIRIUM_GUI_CONFIG"
-# Environment variable that points the server at an already running Acquirium instead of starting one
-ADDRESS_ENV = "ACQUIRIUM_GUI_ADDRESS"
+# What the launcher (acquirium_gui/__main__.py) hands the server from --config and --address
+def start_with(monkeypatch, **options):
+    monkeypatch.setattr(server, "startup_options", server.StartupOptions(**options))
 
 class FakeCalls(list):
     """The configs init received (a list, so existing assertions read naturally), plus addresses and shutdown count."""
@@ -43,20 +43,20 @@ def fake_acquirium(monkeypatch):
     monkeypatch.setattr(server.acquirium_lib, "shutdown", shutdown)
     return calls
 
-# Asserts that a missing config path in the environment aborts server startup
+# Asserts that a missing config path aborts server startup
 @pytest.mark.fast
 def test_fastapi_startup_bad_config(monkeypatch):
-    monkeypatch.setenv(CONFIG_ENV, "FakeDirectory/missing.toml")
+    start_with(monkeypatch, config="FakeDirectory/missing.toml")
     with pytest.raises(ConfigError, match="The config file specified does not exist."):
         with TestClient(app=app):
             pass
 
-# Asserts that a valid config path in the environment is handed to Acquirium
+# Asserts that a valid config path is handed to Acquirium
 @pytest.mark.fast
 def test_fastapi_startup_with_config(monkeypatch, tmp_path, fake_acquirium):
     config_path = tmp_path / "acquirium.toml"
     config_path.write_text(PORTED.format(port=0))
-    monkeypatch.setenv(CONFIG_ENV, str(config_path))
+    start_with(monkeypatch, config=str(config_path))
     with TestClient(app=app):
         pass
     assert fake_acquirium == [config_path]
@@ -65,7 +65,6 @@ def test_fastapi_startup_with_config(monkeypatch, tmp_path, fake_acquirium):
 @pytest.mark.fast
 def test_fastapi_startup_without_config(monkeypatch, tmp_path, fake_acquirium):
     monkeypatch.chdir(tmp_path)  # an empty working directory has no acquirium.toml to find
-    monkeypatch.delenv(CONFIG_ENV, raising=False)
     with TestClient(app=app):
         pass
     assert fake_acquirium == [None]
@@ -75,17 +74,15 @@ def test_fastapi_startup_without_config(monkeypatch, tmp_path, fake_acquirium):
 def test_fastapi_startup_finds_local_config(monkeypatch, tmp_path, fake_acquirium):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "acquirium.toml").write_text(PORTED.format(port=0))
-    monkeypatch.delenv(CONFIG_ENV, raising=False)
     with TestClient(app=app):
         pass
     assert fake_acquirium == [Path("acquirium.toml")]
 
-# Asserts that an address in the environment attaches to that server and never loads a config
+# Asserts that an address attaches to that server and never loads a config
 @pytest.mark.fast
 def test_fastapi_startup_with_address(monkeypatch, tmp_path, fake_acquirium):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv(CONFIG_ENV, raising=False)
-    monkeypatch.setenv(ADDRESS_ENV, "http://127.0.0.1:8765")
+    start_with(monkeypatch, address="http://127.0.0.1:8765")
     with TestClient(app=app):
         pass
     assert fake_acquirium.addresses == ["http://127.0.0.1:8765"]
@@ -96,8 +93,7 @@ def test_fastapi_startup_with_address(monkeypatch, tmp_path, fake_acquirium):
 def test_address_wins_over_config(monkeypatch, tmp_path, fake_acquirium):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "acquirium.toml").write_text(PORTED.format(port=0))
-    monkeypatch.setenv(CONFIG_ENV, "FakeDirectory/missing.toml")
-    monkeypatch.setenv(ADDRESS_ENV, "http://127.0.0.1:8765")
+    start_with(monkeypatch, config="FakeDirectory/missing.toml", address="http://127.0.0.1:8765")
     with TestClient(app=app):
         pass
     assert fake_acquirium.addresses == ["http://127.0.0.1:8765"]
@@ -107,12 +103,11 @@ def test_address_wins_over_config(monkeypatch, tmp_path, fake_acquirium):
 @pytest.mark.fast
 def test_runtime_info_reports_mode(monkeypatch, tmp_path, fake_acquirium):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv(CONFIG_ENV, raising=False)
-    monkeypatch.setenv(ADDRESS_ENV, "http://127.0.0.1:8765")
+    start_with(monkeypatch, address="http://127.0.0.1:8765")
     with TestClient(app=app) as client:
         info = client.get("/runtime-info").json()
     assert info["mode"] == "attached" and info["acquirium_address"] == "http://127.0.0.1:8765"
-    monkeypatch.delenv(ADDRESS_ENV)
+    start_with(monkeypatch)
     with TestClient(app=app) as client:
         assert client.get("/runtime-info").json()["mode"] == "managed"
 
@@ -120,8 +115,7 @@ def test_runtime_info_reports_mode(monkeypatch, tmp_path, fake_acquirium):
 @pytest.mark.fast
 def test_shutdown_clears_globals(monkeypatch, tmp_path, fake_acquirium):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv(CONFIG_ENV, raising=False)
-    monkeypatch.setenv(ADDRESS_ENV, "http://127.0.0.1:8765")
+    start_with(monkeypatch, address="http://127.0.0.1:8765")
     with TestClient(app=app):
         assert server.acq is not None
     assert fake_acquirium.shutdowns == 1
@@ -134,7 +128,7 @@ class TestServerClass:
     @classmethod
     def setup_class(self):
 
-        # hands the server lifespan a valid config path through the environment
+        # hands the server lifespan a valid config path, as the --config flag does
         # On Windows, Acquirium's stopped server can briefly keep its database lock files open
         self.tmp_dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         config_path = Path(self.tmp_dir.name) / "acquirium.toml"
@@ -145,7 +139,7 @@ class TestServerClass:
             self.port = sock.getsockname()[1]
         config_path.write_text(PORTED.format(port=self.port))
         self.env = pytest.MonkeyPatch()
-        self.env.setenv(CONFIG_ENV, str(config_path))
+        self.env.setattr(server, "startup_options", server.StartupOptions(config=str(config_path)))
 
         # Defines the FastAPI TestClient
         self.test_client = TestClient(app=app)
@@ -262,12 +256,12 @@ class TestWatertapServer:
         assert response.status_code == 200
         assert response.json() == {"ok": True}
 
-    # Asserts the parquet driver loaded the 32 WaterTAP streams with their metadata
+    # Asserts the server holds the 46 streams of the WaterTAP model (32 of them with data) with their metadata
     @pytest.mark.slow
     def test_watertap_streams_are_loaded(self, watertap_server):
         df = wait_for_rows(
             lambda: server.acq.query().measurement(alias="streams").include("all").metadata())
-        assert df.height == 32
+        assert df.height == 46
         for column in ("streams.label", "streams.medium", "streams.quantity_kind", "streams.unit"):
             assert column in df.columns
 
@@ -349,7 +343,7 @@ class TestWatertapServer:
         result = run_query(server.acq, steps)
         assert result["total_rows"] > 0
         assert "point" in result["columns"]
-        assert len(result["rows"]) == min(result["total_rows"], MAX_ROWS)
+        assert len(result["rows"]) == min(result["total_rows"], settings.get().results.max_rows)
         assert json.loads(json.dumps(result)) == result
 
     # Asserts that real text matching on the WaterTAP graph returns a confident class, and a nonsense text
@@ -358,7 +352,7 @@ class TestWatertapServer:
     def test_resolve_text_on_watertap_graph(self, watertap_server):
         wait_for_rows(lambda: server.acq.query().measurement().metadata())
         found = resolve_text(server.acq, "tank", "class")
-        assert found["uri"] and found["score"] >= RESOLVE_MIN_SCORE
+        assert found["uri"] and found["score"] >= settings.get().resolution.min_score
         with pytest.raises(ResolutionError) as error:
             resolve_text(server.acq, "qzxjv wkplm", "class")
         assert all(set(c) == {"uri", "label", "score", "source"} for c in error.value.candidates)
@@ -389,4 +383,4 @@ class TestWatertapServer:
         wait_for_rows(lambda: server.acq.query().measurement().metadata())
         result = run_query(server.acq, QuerySpec.model_validate({"steps": [{"kind": "entity", "cls": "StaticMixer", "alias": "m"}]}))
         assert result["columns"] == ["m", "m.label"]
-        assert ["wbs:co2-addition", "CO2 Addition"] in result["rows"]
+        assert result["rows"] == [["wbs:static-mixer", "Static Mixer"]]

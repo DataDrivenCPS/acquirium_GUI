@@ -35,7 +35,11 @@ If **Run** is greyed out, you have no steps yet. If an error appears under the s
 
 On any step, press **Add filter** to keep only the matches you care about. Pick a property, such as `quantity_kind`, and type the value you want, such as `pressure`. Press **Run** again to see the narrower table. Press **Remove filter** to undo it.
 
-## 6. See the query as Python
+## 6. See the query as a graph
+
+The **Graph** window shows what your query matched, as boxes for the equipment and lines for how it connects. It draws after you press **Run** and redraws as you change the steps.
+
+## 7. See the query as Python
 
 The **Python** window, beside the builder, shows the same query as a short Python script. It updates as you change the steps. Press **Copy** to paste it into your own scripts. You do not need to read it to use the GUI.
 

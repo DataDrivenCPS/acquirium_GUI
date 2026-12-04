@@ -1,10 +1,10 @@
 from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
-import src.server as server
-from src.query_builder import QuerySpec, ResolutionError
-from src.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS
-from src.server import app
+import acquirium_gui.server as server
+from acquirium_gui.query_builder import QuerySpec, ResolutionError
+from acquirium_gui.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS
+from acquirium_gui.server import app
 from fakes import DRIVER
 
 ACQUIRIUM_ADDRESS = "http://127.0.0.1:9999"
@@ -15,6 +15,9 @@ ATTRIBUTE = {"name": "medium", "roles": ["data", "entity"], "doc": "carried medi
 TABLE = {"columns": ["data"], "rows": [["ns1:cpu_percent"]], "total_rows": 1, "truncated": False}
 CANDIDATES = [{"uri": "ns1:Pump", "label": "Pump", "score": 0.82}, {"uri": "ns1:Pipe", "label": "Pipe", "score": 0.78}]
 EMPTY_TABLE = {"columns": ["data"], "rows": [], "total_rows": 0, "truncated": False}
+GRAPH = {"nodes": [{"id": "urn:swro/P1", "label": "High-pressure Pump P1", "class": "Pump"},
+                   {"id": "urn:swro/M1", "label": "Feed Mixer M1", "class": "Junction"}], 
+                   "edges": [{"source": "urn:swro/P1", "target": "urn:swro/M1"}]}
 
 @pytest.fixture
 def api(monkeypatch):
@@ -235,3 +238,25 @@ def test_query_python_without_steps(api):
     response = api.post("/query/python", json={"steps": []})
     assert response.status_code == 400
     assert "at least one step" in response.json()["detail"]
+
+
+# ---------- /graph ----------
+
+
+    # Asserts that the steps' graph comes back flagged live
+@pytest.mark.fast
+def test_graph_for_steps_live(api, monkeypatch):
+    monkeypatch.setattr(server, "matched_graph", lambda acq, spec: GRAPH)
+    response = api.post("/graph", json=MEASUREMENT)
+    assert response.status_code == 200
+    assert response.json() == {"source": "live", **GRAPH}
+
+# Asserts that a rejected query is a 400 with its message
+@pytest.mark.fast
+def test_graph_rejected_query(api, monkeypatch):
+    def reject(acq, spec):
+        raise ValueError("Add at least one query step to see a graph")
+    monkeypatch.setattr(server, "matched_graph", reject)
+    response = api.post("/graph", json=MEASUREMENT)
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Add at least one query step to see a graph"

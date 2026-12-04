@@ -31,7 +31,7 @@ def test_find_acquirium_repo_uses_env_var(monkeypatch):
 def test_find_acquirium_repo_falls_back_to_default(monkeypatch):
     monkeypatch.delenv("ACQUIRIUM_REPO", raising=False)
     assert find_acquirium_repo() == DEFAULT_ACQ_REPO
-    assert DEFAULT_ACQ_REPO == Path.home() / "Documents/Mines/Fall2026/acquirium"
+    assert DEFAULT_ACQ_REPO == Path.home() / "Documents/Mines/Fall2026/CSCI370/acquirium"
 
 
 # Asserts a checkout holding every WaterTAP file needs no skip
@@ -82,3 +82,22 @@ def test_write_watertap_config_writes_windows_paths_with_forward_slashes(tmp_pat
 
     parsed = tomllib.loads(config_path.read_text())
     assert parsed["drivers"][0]["watch_dir"].startswith("C:/fake/acquirium/")
+
+
+PACKAGED_MODEL = "src/acquirium/examples/seawater_ro/model.ttl"
+
+
+# Asserts the seawater-ro model is required from where Acquirium now packages it, not from deployments/
+@pytest.mark.fast
+def test_watertap_required_files_use_the_packaged_model():
+    assert PACKAGED_MODEL in WATERTAP_REQUIRED_FILES
+    assert not any(name.endswith("seawater-ro/model.ttl") for name in WATERTAP_REQUIRED_FILES)
+
+
+# Asserts the written config loads the packaged model into the graph
+@pytest.mark.fast
+def test_write_watertap_config_points_at_the_packaged_model(tmp_path):
+    config_path = write_watertap_config(tmp_path, port=1234, repo=Path("/fake/acquirium"))
+
+    parsed = tomllib.loads(config_path.read_text())
+    assert parsed["drivers"][0]["watertap_graph_path"] == f"/fake/acquirium/{PACKAGED_MODEL}"

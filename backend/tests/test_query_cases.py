@@ -4,15 +4,19 @@ Each test is one case, chosen because it could plausibly break the translation o
 Tests marked xfail(strict=True) document a bug that exists today: the test states the behavior we want,
 fails now, and will report an unexpected pass (so the marker can be removed) once the bug is fixed.
 """
+import time
+
 import pytest
 from fastapi.testclient import TestClient
-import src.server as server
-from src.server import app
+import acquirium_gui.server as server
+from acquirium_gui.server import app
 from test_server import wait_for_rows
 
-# Classes in the WaterTAP graph: "tank" matches exactly one class, but "pump" matches an ASHRAE 223 class
-# and a water ontology class equally well, so it needs a pick
+# Classes in the WaterTAP graph: "tank" matches 11 entities (the tanks and the chemical additions), "StaticMixer"
+# matches only wbs:static-mixer, and "pump" matches an ASHRAE 223 class and a watr class equally well, so it needs a pick
 TANK, MIXER = "tank", "StaticMixer"
+PUMP_CLASS = "https://watermetadata.org/ontology/watr#Pump"
+PUMP_CLASSES = {"http://data.ashrae.org/standard223#Pump", PUMP_CLASS}
 
 def attr(name, value, exclude=False):
     return {"attr": name, "value": value, "exclude": exclude}
@@ -30,7 +34,7 @@ class TestWatertapQueryCases:
         """The streams are loaded, and `run` posts steps and returns the response without raising on a server error."""
         wait_for_rows(lambda: server.acq.query().measurement().metadata())
         client = TestClient(app=app, raise_server_exceptions=False)  # no `with`: the fixture's server is already running
-        self.run = lambda *steps: client.post("/query/run", json={"steps": list(steps)})
+        self.run = lambda *steps, options=None: client.post("/query/run", json={"steps": list(steps), **({"options": options} if options else {})})
 
     def pairs(self, response, left, right):
         """The (left, right) alias pairs of a run, ignoring row order and the label columns."""
@@ -41,15 +45,19 @@ class TestWatertapQueryCases:
     # ---------- pointer and ordering ----------
 
     # Asserts that a refocus sends a later measurement step back to the first node, not the last one added:
-    # tank -> mixer -> refocus tank -> measurements gives the same tank/measurement pairs as tank -> measurements
+    # tank -> mixer -> refocus tank -> measurements gives the tank/measurement pairs of tank -> measurements,
+    # limited to the tanks that are related to the mixer (the related step keeps only those tanks)
     @pytest.mark.slow
     def test_refocus_moves_where_later_steps_attach(self):
         plain = self.run(entity(TANK, "t"), {"kind": "measurement", "alias": "d"})
+        linked = self.run(entity(TANK, "t"), related(MIXER, "m"))
         refocused = self.run(entity(TANK, "t"), related(MIXER, "m"), {"kind": "refocus", "alias": "t"},
                              {"kind": "measurement", "alias": "d"})
-        assert plain.status_code == refocused.status_code == 200
-        assert self.pairs(plain, "t", "d")  # not vacuous: tanks do have measurements
-        assert self.pairs(refocused, "t", "d") == self.pairs(plain, "t", "d")
+        assert plain.status_code == linked.status_code == refocused.status_code == 200
+        linked_tanks = {tank for tank, _ in self.pairs(linked, "t", "m")}
+        expected = {(tank, d) for tank, d in self.pairs(plain, "t", "d") if tank in linked_tanks}
+        assert expected  # not vacuous: tanks related to the mixer do have measurements
+        assert self.pairs(refocused, "t", "d") == expected
 
     # Asserts that without the refocus the measurement attaches to the newest node (a mixer, which has no
     # measurements nearby), so the same steps minus the refocus find nothing
@@ -59,21 +67,47 @@ class TestWatertapQueryCases:
         assert body["total_rows"] == 0
         assert "m" in body["columns"]
 
-    # Asserts that a filter and its exclusion split a result exactly: every mixer is in one set or the other
+    # Asserts that a filter and its exclusion split a result exactly: every tank is in one set or the other
+    # (the model has a single mixer, so the split is checked on the tanks)
     @pytest.mark.slow
     def test_filter_and_its_exclusion_partition_the_rows(self):
-        everything = self.run(entity(MIXER)).json()["total_rows"]
-        named = self.run(entity(MIXER, filters=[attr("label", "CO2 Addition")])).json()["total_rows"]
-        others = self.run(entity(MIXER, filters=[attr("label", "CO2 Addition", True)])).json()["total_rows"]
+        everything = self.run(entity(TANK)).json()["total_rows"]
+        named = self.run(entity(TANK, filters=[attr("label", "Lime Addition")])).json()["total_rows"]
+        others = self.run(entity(TANK, filters=[attr("label", "Lime Addition", True)])).json()["total_rows"]
+        assert everything > 1
         assert (named, others) == (1, everything - 1)
 
     # Asserts that a where step after a related step can aim back at an earlier alias by name
     @pytest.mark.slow
     def test_where_can_target_an_earlier_alias(self):
         response = self.run(entity(MIXER, "m"), related(TANK, "t"),
-                            {"kind": "where", "target": "m", "filters": [attr("label", "CO2 Addition")]})
+                            {"kind": "where", "target": "m", "filters": [attr("label", "Static Mixer")]})
         assert response.status_code == 200
-        assert {row[response.json()["columns"].index("m.label")] for row in response.json()["rows"]} <= {"CO2 Addition"}
+        assert response.json()["total_rows"] > 0  # not vacuous
+        assert {row[response.json()["columns"].index("m.label")] for row in response.json()["rows"]} == {"Static Mixer"}
+
+    # Asserts that grouping the readings per stream gives numbers for every aggregate: the stream values arrive as
+    # numbers (not text), so min, max and mean are filled in and min <= mean <= max for each stream
+    @pytest.mark.slow
+    def test_grouped_readings_aggregate_the_numbers(self):
+        steps = [entity(PUMP_CLASS, "p"), {"kind": "measurement", "alias": "s"}]
+        results = {}
+        for aggregate in ("min", "mean", "max"):
+            options = {"view": "readings", "group_by": ["data_alias"], "aggregate": aggregate}
+            deadline = time.time() + 120  # the driver loads readings in the background, after the streams exist
+            while True:
+                response = self.run(*steps, options=options)
+                assert response.status_code == 200, response.text
+                body = response.json()
+                if body["total_rows"] or time.time() > deadline:
+                    break
+                time.sleep(2)
+            results[aggregate] = {row[body["columns"].index("data_alias")]: row[body["columns"].index(f"{aggregate}(value)")]
+                                  for row in body["rows"]}
+        assert results["min"]
+        for stream, low in results["min"].items():
+            assert None not in (low, results["mean"][stream], results["max"][stream]), stream
+            assert float(low) <= float(results["mean"][stream]) <= float(results["max"][stream])
 
     # ---------- steps that cannot work: a clear message, never a crash ----------
 
@@ -86,8 +120,6 @@ class TestWatertapQueryCases:
         ([entity(TANK), {"kind": "measurement", "frm": "nope"}], "no source node"),
         ([entity(TANK), {"kind": "where", "target": "nope", "filters": [attr("label", "x")]}], "unknown target alias 'nope'"),
         ([entity(TANK), {"kind": "include", "names": ["bogus"]}], "unknown column 'bogus'"),
-        ([entity(TANK), {"kind": "include", "names": ["unit"]}], "does not apply to entity"),
-        ([entity(TANK, filters=[attr("unit", "BAR")])], "does not apply to entity"),
         ([entity(TANK, "t"), related(MIXER, via="zzqx wkp")], "could not resolve via predicate"),
         ([entity(None)], "provide cls"),
         ([{"kind": "refocus", "alias": "p"}], "unknown alias"),
@@ -95,13 +127,26 @@ class TestWatertapQueryCases:
         ([{"kind": "include", "names": ["label"]}], "nothing to run"),
         ([{"kind": "where", "filters": [attr("label", "x")]}], "no current node"),
     ], ids=["duplicate-alias", "refocus-unknown", "related-first", "measurement-from-unknown", "where-unknown-target",
-            "include-bogus", "include-unit-on-entity", "data-only-filter-on-entity", "bad-via", "blank-entity",
+            "include-bogus", "bad-via", "blank-entity",
             "refocus-first", "include-first", "include-label-only", "where-first"])
     def test_mistakes_are_400_with_a_message(self, steps, message):
         response = self.run(*steps)
         assert response.status_code == 400
         assert message in response.json()["detail"]
         assert response.json()["candidates"] == []
+
+    # Asserts that Acquirium 0.4.1 accepts measurement attributes on an entity instead of rejecting them (0.4.0a8
+    # answered "does not apply to entity"): including a unit gives a column with no values, and filtering on a unit
+    # matches nothing
+    @pytest.mark.slow
+    def test_measurement_attributes_on_an_entity_are_accepted_and_empty(self):
+        included = self.run(entity(TANK), {"kind": "include", "names": ["unit"]})
+        assert included.status_code == 200
+        body = included.json()
+        assert body["total_rows"] > 0
+        assert {row[body["columns"].index("tank.unit")] for row in body["rows"]} == {None}
+        filtered = self.run(entity(TANK, filters=[attr("unit", "BAR")]))
+        assert filtered.status_code == 200 and filtered.json()["total_rows"] == 0
 
     # ---------- naming and identifiers ----------
 
@@ -125,7 +170,7 @@ class TestWatertapQueryCases:
         ambiguous = self.run(entity("pump", "p"))
         assert ambiguous.status_code == 400
         candidates = ambiguous.json()["candidates"]
-        assert {c["source"] for c in candidates} == {"ASHRAE 223", "Water ontology"}
+        assert {c["uri"] for c in candidates} == PUMP_CLASSES  # the watr candidate has no source name in 0.4.1
         assert ambiguous.json()["text"] == "pump"
         for candidate in candidates:
             picked = self.run(entity(candidate["uri"], "p"))
@@ -214,7 +259,7 @@ class TestWatertapQueryCases:
         body = response.json()
         assert response.status_code == 400
         assert body["field"] == "type"
-        assert {c["source"] for c in body["candidates"]} >= {"ASHRAE 223", "Water ontology"}
+        assert {c["uri"] for c in body["candidates"]} >= PUMP_CLASSES
 
     # Asserts that a picked candidate's identifier runs as a filter value, completing the pick flow for filters
     @pytest.mark.slow

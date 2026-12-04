@@ -1,8 +1,8 @@
 import { useId, useState } from 'react'
 import DocumentationView from './components/docs/DocumentationView'
 import DriversWindow from './components/drivers/DriversWindow'
-import GraphWindow from './components/graph/GraphWindow'
 import QueryWorkspace from './components/query/QueryWorkspace'
+import SettingsPanel from './components/settings/SettingsPanel'
 import MenuButton from './components/sidebar/MenuButton'
 import Sidebar, { VIEWS, type ViewId } from './components/sidebar/Sidebar'
 import StatusPanel from './components/status/StatusPanel'
@@ -18,13 +18,16 @@ function App() {
   return (
     // <> ... </> groups elements without adding an extra tag to the page
     <>
-      {/* the menu button and title on the left and the status button on the right (see .app-header in App.css) */}
+      {/* the menu button and title on the left and the status and settings buttons on the right (see .app-header in App.css) */}
       <header className="app-header">
         <div className="app-title">
           <MenuButton controls={menuId} open={menuOpen} onToggle={() => setMenuOpen(!menuOpen)} />
           <h1>{VIEWS.find((tab) => tab.id === view)?.label}</h1> {/* h1 is the page's main heading: the name of the selected tab */}
         </div>
-        <StatusPanel />
+        <div className="app-header-buttons">
+          <StatusPanel />
+          <SettingsPanel />
+        </div>
       </header>
       <div className="app-body">
         <Sidebar id={menuId} open={menuOpen} view={view} onSelect={setView} />
@@ -36,7 +39,6 @@ function App() {
                 They're listed in the same order as on screen, so the Tab key moves through them top to bottom. */}
             <div className="operator-grid">
               <StreamsWindow selected={selectedStreams} onSelect={setSelectedStreams} />
-              <GraphWindow />
               <QueryWorkspace streams={selectedStreams} />
               <DriversWindow />
             </div>
