@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QueryStep } from '../../../src/api/types'
 import GraphWindow from '../../../src/components/graph/GraphWindow'
@@ -64,4 +64,23 @@ describe('GraphWindow', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No match for "pumpp')
   })
 
+  // React Flow fits the graph to the window only when its canvas is first created, so a new canvas
+  // is how the zoom and position get reset
+  it.each([
+    { change: 'a different graph arrives', next: { ...GRAPH, nodes: [GRAPH.nodes[0]], edges: [] }, reset: true },
+    { change: 'the same graph arrives again', next: GRAPH, reset: false },
+  ])('resets zoom and position only when the graph changes: $change', async ({ next, reset }) => {
+    let reply = GRAPH
+    const fetchMock = mockFetch({ 'POST /api/graph': () => ({ body: reply }) })
+    const { container, rerender } = render(<GraphWindow steps={STEPS} />)
+    await screen.findByText('High-pressure Pump P1')
+    const before = container.querySelector('.react-flow')
+
+    reply = next
+    rerender(<GraphWindow steps={[{ ...STEPS[0], alias: 'again' } as QueryStep]} />)
+    await waitFor(() => expect(requestBodies(fetchMock, 'POST /api/graph')).toHaveLength(2))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20))) // lets the second answer be drawn
+
+    expect(container.querySelector('.react-flow') !== before).toBe(reset)
+  })
 })

@@ -23,9 +23,12 @@ function GraphBody({ steps }: { steps: QueryStep[] }) {
   if (result.state === 'error') return <p role="alert" className="text-error">{result.message}</p>
   if (result.data.nodes.length === 0) return <p className="muted">The query matched no equipment.</p>
   const flow = toFlow(result.data.nodes, result.data.edges)
+  // fitView only applies when the canvas is created, so a changed graph gets a new canvas (React replaces
+  // an element whose key changes), which resets the zoom and position
+  const graphKey = JSON.stringify([result.data.nodes, result.data.edges])
   return (
     <div className="graph-canvas">
-      <ReactFlow nodes={flow.nodes} edges={flow.edges} fitView nodesConnectable={false} />
+      <ReactFlow key={graphKey} nodes={flow.nodes} edges={flow.edges} fitView nodesConnectable={false} />
     </div>
   )
 }
