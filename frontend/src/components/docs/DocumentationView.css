@@ -1,0 +1,176 @@
+.docs-view {
+  max-width: 800px;
+  padding-top: 8px;
+}
+
+.docs-section {
+  border-bottom: 1px solid var(--border);
+  padding: 4px 0;
+
+  h3 {
+    margin: 4px 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-h);
+  }
+
+  /* the section title is a button across the whole row, so the focus box has room around the text and a hover
+     highlights the row; a bigger arrow says it opens */
+  .collapse-toggle {
+    display: block;
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 6px;
+    text-align: left;
+
+    &:hover {
+      background: var(--code-bg);
+    }
+
+    &:focus-visible {
+      outline-offset: 2px;
+    }
+
+    span[aria-hidden='true'] {
+      display: inline-block;
+      width: 1.1em;
+      font-size: 1.2em;
+    }
+  }
+
+  /* the description and the pages are one size smaller than the section titles, so the titles stand out */
+  .muted {
+    margin: 4px 8px 8px;
+    font-size: 0.9rem;
+  }
+
+  ul {
+    margin: 4px 0 12px;
+    padding-left: 32px;
+    font-size: 0.95rem;
+  }
+
+  li {
+    margin: 2px 0;
+  }
+
+  /* a page's title is a button like the section's, one size down; its text opens under it */
+  li .collapse-toggle {
+    padding: 3px 6px;
+    font-size: 0.95rem;
+  }
+}
+
+/* a page's text: in a box that scrolls when the page is long */
+.doc-text {
+  max-height: 70vh;
+  margin: 6px 0 12px;
+  padding: 4px 18px 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.95rem;
+}
+
+.markdown {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+
+  /* the page's own headings sit under the section title, so they are small and bold */
+  .md-heading {
+    margin: 20px 0 6px;
+    color: var(--text-h);
+    font-family: var(--heading);
+    font-weight: 600;
+  }
+
+  .md-heading-1 {
+    font-size: 1.25rem;
+  }
+
+  .md-heading-2 {
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+    font-size: 1.1rem;
+  }
+
+  .md-heading-3,
+  .md-heading-4 {
+    font-size: 1rem;
+  }
+
+  p,
+  ul,
+  ol,
+  blockquote {
+    margin: 8px 0;
+  }
+
+  ul,
+  ol {
+    padding-left: 24px;
+  }
+
+  li {
+    margin: 2px 0;
+  }
+
+  code {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--code-bg);
+    color: var(--text-h);
+    font: 0.85em var(--mono);
+  }
+
+  /* a block of code: its own box that scrolls sideways, its lines kept as written */
+  .md-code {
+    margin: 10px 0;
+    padding: 10px 12px;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--code-bg);
+
+    code {
+      padding: 0;
+      background: none;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      white-space: pre;
+    }
+  }
+
+  blockquote {
+    padding-left: 12px;
+    border-left: 3px solid var(--border);
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+
+  .md-table {
+    margin: 10px 0;
+    overflow-x: auto;
+  }
+
+  table {
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+
+  th,
+  td {
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    color: var(--text-h);
+    background: var(--code-bg);
+  }
+}
