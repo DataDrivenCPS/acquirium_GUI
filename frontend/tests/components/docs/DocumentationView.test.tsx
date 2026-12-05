@@ -44,13 +44,6 @@ describe('DocumentationView', () => {
   })
 })
 
-<<<<<<< HEAD
-describe('docsContent', () => {
-  it('drops the front matter and the authors comments from a page', () => {
-    expect(pageText('---\ntitle: A page\n---\n\n<!-- TODO: intro -->\n\nSome text.\n')).toBe('Some text.')
-    // a checkout with core.autocrlf has Windows line endings in the .md files
-    expect(pageText('---\r\ntitle: A page\r\n---\r\n\r\n<!-- TODO: intro -->\r\n\r\nSome text.\r\n')).toBe('Some text.')
-=======
 describe('VideoCard', () => {
   it('plays a video file of the page with controls, under its title and description', () => {
     const { container } = render(<VideoCard video={{ title: 'Getting around', description: 'The windows.', src: '/videos/getting-around.mp4' }} />)
@@ -59,7 +52,6 @@ describe('VideoCard', () => {
     const video = container.querySelector('video')!
     expect(video).toHaveAttribute('src', '/videos/getting-around.mp4')
     expect(video).toHaveAttribute('controls')
->>>>>>> main
   })
 
   it('embeds a YouTube video in a titled frame', () => {
