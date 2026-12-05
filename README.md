@@ -1,7 +1,5 @@
 # Acquirium GUI
 
-A no-code web interface for building and running [Acquirium](https://github.com/DataDrivenCPS/acquirium) queries:
-
 A web graphical interface for building [Acquirium](https://github.com/DataDrivenCPS/acquirium) queries:
 * A **query builder** window that supports adding entities, filtering on entity and measurement conditions, relating other entities through predicates, and outputting entity measurements vs. metadata
 * A query **builder graph** that visualizes each query step created in the query builder window
