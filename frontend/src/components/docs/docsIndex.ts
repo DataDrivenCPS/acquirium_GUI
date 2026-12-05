@@ -1,51 +1,38 @@
-// The pages of the documentation, in three sections. The tutorials are written for this website (their text is in
-// content/tutorials/). The other sections list Acquirium's own documentation (the docs/ folder of the Acquirium
-// repository) by the titles it has there. Path is where a page lives under docs/ or content/. The sections follow the usual split of
-// documentation: learn by doing, understand, and look things up.
-export type DocPage = { title: string; path: string }
-export type DocSection = { id: string; title: string; description: string; pages: DocPage[] }
+// What the Documentation tab holds: the tutorial videos, and a link to the wiki for reference.
 
-export const DOC_SECTIONS: DocSection[] = [
+// One tutorial video. src is either a link to a video on YouTube or Loom, or a video file of the page's own:
+// put the file in frontend/public/videos/ (say, getting-around.mp4) and write src as '/videos/getting-around.mp4'.
+export type TutorialVideo = { title: string; description?: string; src: string }
+
+// The tutorials, in the order they are shown. Add a video by adding an entry here, for example:
+//   { title: 'Getting around the GUI', description: 'The windows and what they do.', src: '/videos/getting-around.mp4' },
+export const TUTORIAL_VIDEOS: TutorialVideo[] = [
   {
-    id: 'tutorials',
-    title: 'Tutorials',
-    description: 'Learn to use this website, step by step.',
-    pages: [
-      { title: 'Getting around the GUI', path: 'tutorials/getting-around.md' },
-      { title: 'Find a stream and look at its readings', path: 'tutorials/find-a-stream.md' },
-      { title: 'Build your first query', path: 'tutorials/first-query.md' },
-      { title: 'Look at readings and shape them', path: 'tutorials/look-at-readings.md' },
-      { title: 'Export your results', path: 'tutorials/export-results.md' },
-    ],
+    title: 'Getting around the GUI',
+    description: 'Learn about the GUI windows and menu as well as the function of each window.',
+    src: '/videos/getting-around.mp4',
   },
   {
-    id: 'explanation',
-    title: 'Explanations',
-    description: 'Understand how Acquirium works and why.',
-    pages: [
-      { title: 'The query model', path: 'explanation/query-model.md' },
-      { title: 'Text resolution', path: 'explanation/text-resolution.md' },
-      { title: 'Units', path: 'explanation/units.md' },
-      { title: 'Values', path: 'explanation/values.md' },
-      { title: 'The data stream lifecycle', path: 'explanation/stream-lifecycle.md' },
-      { title: 'Drivers', path: 'explanation/drivers.md' },
-      { title: 'Apps', path: 'explanation/apps.md' },
-      { title: 'Graph backend architecture', path: 'explanation/graph-backend.md' },
-      { title: 'Materialization internals', path: 'explanation/materialization-internals.md' },
-      { title: 'Server internals', path: 'explanation/server-internals.md' },
-    ],
+    title: 'Find a stream',
+    description: 'Filter and pick streams, or find equipment with the query builder.',
+    src: '/videos/find-a-stream.mp4',
   },
   {
-    id: 'reference',
-    title: 'Reference pages',
-    description: 'Look things up: the exact details of the API, drivers, apps and configuration.',
-    pages: [
-      { title: 'Glossary', path: 'reference/glossary.md' },
-      { title: 'Acquirium Client API', path: 'reference/client-api.md' },
-      { title: 'HTTP API', path: 'reference/http-api.md' },
-      { title: 'Server configuration', path: 'reference/server-config.md' },
-      { title: 'Driver reference', path: 'reference/drivers.md' },
-      { title: 'App reference', path: 'reference/apps.md' },
-    ],
+    title: 'Pull readings with a query',
+    description: 'Add measurements, see the equivalent Python code, and view readings in a Wide or Narrow layout.',
+    src: '/videos/pull-readings.mp4',
+  },
+  {
+    title: 'Group and summarize',
+    description: 'Choose the Narrow layout, group by stream, and summarize with statistics such as the mean, min, max, etc.',
+    src: '/videos/group-and-summarize.mp4',
+  },
+  {
+    title: 'Export your results',
+    description: 'Name the file and download the results as CSV, JSON or TXT.',
+    src: '/videos/export-results.mp4',
   },
 ]
+
+// The wiki that holds the reference pages
+export const WIKI_URL = 'https://github.com/DataDrivenCPS/acquirium_GUI/wiki'
