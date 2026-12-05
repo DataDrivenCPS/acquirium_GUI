@@ -38,8 +38,8 @@ def test_acquirium_gui_command_runs_the_launcher():
     assert callable(getattr(importlib.import_module(module), function))
 
 @pytest.mark.fast
-def test_python_range_is_unchanged():
-    assert PYPROJECT["project"]["requires-python"] == ">=3.12,<3.14"
+def test_python_range_covers_3_12_to_3_14():
+    assert PYPROJECT["project"]["requires-python"] == ">=3.12,<3.15"
 
 # A namespace package (no __init__.py) imports but is fragile once installed next to other packages
 @pytest.mark.fast
