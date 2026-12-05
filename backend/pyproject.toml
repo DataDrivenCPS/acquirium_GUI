@@ -7,7 +7,7 @@ name = "acquirium-gui"
 version = "1.0.0"
 description = "FastAPI backend for Acquirium GUI"
 readme = "README.md"
-requires-python = ">=3.12,<3.14"
+requires-python = ">=3.12,<3.15"
 
 authors = [
     { name = "Lucas Hoke", email = "lhoke@mines.edu" },
