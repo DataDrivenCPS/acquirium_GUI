@@ -9,7 +9,7 @@ export type TutorialVideo = { title: string; description?: string; src: string }
 export const TUTORIAL_VIDEOS: TutorialVideo[] = [
   {
     title: 'Getting around the GUI',
-    description: 'The menu, the windows, and what each one is for.',
+    description: 'Learn about the GUI windows and menu as well as the function of each window.',
     src: '/videos/getting-around.mp4',
   },
   {
@@ -19,12 +19,12 @@ export const TUTORIAL_VIDEOS: TutorialVideo[] = [
   },
   {
     title: 'Pull readings with a query',
-    description: 'Add measurements, see the equivalent Python, and view readings in Wide or Narrow layout.',
+    description: 'Add measurements, see the equivalent Python code, and view readings in a Wide or Narrow layout.',
     src: '/videos/pull-readings.mp4',
   },
   {
     title: 'Group and summarize',
-    description: 'Choose the Narrow layout, group by stream, and summarize with the mean, min, max and more.',
+    description: 'Choose the Narrow layout, group by stream, and summarize with statistics such as the mean, min, max, etc.',
     src: '/videos/group-and-summarize.mp4',
   },
   {
