@@ -1,8 +1,8 @@
 """Awkward query step combinations run through POST /query/run against the WaterTAP data.
 
 Each test is one case, chosen because it could plausibly break the translation or Acquirium's query.
-Tests marked xfail(strict=True) document a bug that exists today: the test states the behavior we want,
-fails now, and will report an unexpected pass (so the marker can be removed) once the bug is fixed.
+A test for a bug that is not fixed yet is marked xfail(strict=True): it states the behavior we want, and reports
+an unexpected pass once the bug is fixed, so the marker can go. The "bugs found and fixed" tests started that way.
 """
 import time
 
@@ -181,7 +181,7 @@ class TestWatertapQueryCases:
     def test_class_text_ignores_case_and_spaces(self):
         assert self.run(entity("  STATICMIXER  ")).json()["total_rows"] == self.run(entity(MIXER)).json()["total_rows"]
 
-    # ---------- known bugs (expected to fail until fixed) ----------
+    # ---------- bugs found and fixed (each was an xfail until its fix) ----------
 
     # Asserts that including a label on a measurement node is not a server error (measurement nodes already
     # carry a label column, and Acquirium fails on a duplicate)

@@ -11,14 +11,14 @@ def parse_args(argv=None):
         description="Serve the Acquirium GUI",
     )
     parser.add_argument("--address", metavar="URL",
-        help="attach to an Acquirium server that is already running)")
+        help="attach to an Acquirium server that is already running (any config is ignored)")
     parser.add_argument("--config", metavar="PATH",
         help="Acquirium TOML config, absolute or relative to the working directory (backend/); "
              "defaults to acquirium.toml there if it exists, otherwise Acquirium's built-in defaults")
     parser.add_argument("--host", default="127.0.0.1", help="interface to listen on (default: %(default)s)")
     parser.add_argument("--port", type=int, default=8008, help="port to listen on (default: %(default)s)")
     parser.add_argument("--dist", type=Path, metavar="PATH",
-        help="folder with the built frontend (default: frontend/dist)")
+        help="folder with the built frontend (default: the web/ folder inside the acquirium_gui package)")
     return parser.parse_args(argv)
 
 def main(argv=None):

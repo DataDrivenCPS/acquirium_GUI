@@ -9,7 +9,8 @@ Kind = Literal["class", "process", "substance", "quantity_kind", "unit", "any"]
 # Plain-words names for the ontologies a node can come from, keyed by the start of its identifier
 SOURCE_NAMES = {
     "http://data.ashrae.org/standard223#": "ASHRAE 223",
-    "urn:nawi-water-ontology#": "Water ontology",
+    # Fixes: this was the pre-0.4.1 urn:nawi-water-ontology#, so water ontology nodes showed no source
+    "https://watermetadata.org/ontology/watr#": "Water ontology",
     "http://qudt.org/": "QUDT",
 }
 

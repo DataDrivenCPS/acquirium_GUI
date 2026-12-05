@@ -13,7 +13,7 @@ const SAVE_TONE = { loading: 'pending', saved: 'ok', saving: 'pending', error: '
 // A button beside Status in the page header. Clicking it drops down one window of settings, grouped in
 // collapsible bars. Every change is saved to the backend right away and applies to the next query.
 // Clicking the button again, pressing Escape, or clicking anywhere else closes the window.
-// To add a setting, see backend/src/settings.py and fields.ts.
+// To add a setting, see backend/README.md (Settings).
 function SettingsPanel() {
   const { payload, values, save, resets, change, resetOne, resetAll } = useSettings()
   const [open, setOpen] = useState(false)
@@ -41,7 +41,8 @@ function SettingsPanel() {
     }
   }, [open])
 
-  // An unusable entry is never sent, so "Saved" would be wrong while one is showing (the last valid value is what is saved)
+  // An unusable entry is never sent, so while one shows, the last valid value is what is saved.
+  // Fixes: the window said "Saved" while a box held an invalid entry.
   const hasInvalid = invalidFields.size > 0 && save.state !== 'loading'
   const label = hasInvalid ? 'Not saved' : SAVE_LABEL[save.state]
   const summary = `Settings: ${hasInvalid ? 'invalid' : label.toLowerCase()}` // the header button's name and tooltip

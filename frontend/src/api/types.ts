@@ -1,4 +1,4 @@
-// Shapes of the JSON the backend sends back. Keep these in sync with backend/src/server.py.
+// Shapes of the JSON the backend sends back. Keep these in sync with backend/acquirium_gui/server.py.
 
 // GET /api/server-health
 export type Health = { ok: boolean }
@@ -30,6 +30,7 @@ export type GraphStatus = {
 export type RuntimeInfo = {
   config: string | null // null means no config file: Acquirium's built-in defaults
   acquirium_address: string
+  mode: 'managed' | 'attached' // managed: the backend started Acquirium; attached: it joined a running one (--address)
 }
 
 // Where a response's rows came from: Acquirium itself, or made-up sample rows the
@@ -63,7 +64,7 @@ export type GraphEdge = {
   target: string
 }
 
-// GET /api/graph
+// POST /api/graph answers this for { steps }
 export type GraphResponse = { source: Source; nodes: GraphNode[]; edges: GraphEdge[]}
 
 // One driver: a process that feeds data into Acquirium
@@ -140,7 +141,7 @@ export type QueryResult = {
   source: Source
   columns: string[]
   rows: (string | null)[][]
-  total_rows: number // rows matched; only the first 1000 are sent
+  total_rows: number // rows matched; only the first results.max_rows (a setting, 1000 by default) are sent
   truncated: boolean
 }
 

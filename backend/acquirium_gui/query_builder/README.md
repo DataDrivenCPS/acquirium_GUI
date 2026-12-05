@@ -1,99 +1,98 @@
 # query_builder
 
-Turns the operator page's query builder steps into an Acquirium query, runs it, and reports text that
-did not match a node. 
+Turns the page's query builder steps into an Acquirium query, runs it, and shapes the answer. Imported as
+`from acquirium_gui.query_builder import ...` (exports in `__init__.py`).
 
-## What exists
+| File | What it does |
+| --- | --- |
+| `query_spec.py` | Step models and `QuerySpec` (validation; bad steps are a 422), `to_calls` / `apply_calls`, `build_query` (checks + calls), `run_query`, `to_python`, `query_attributes` |
+| `resolve.py` | `resolve_text`: the one node typed text names, or `ResolutionError` with the closest candidates |
+| `readings.py` | `pull_readings`: a query's readings, tagged with the entity and unit of each stream |
+| `shaping.py` | `ResultOptions` and `shape_readings`: limit, order, wide/narrow layout, group-by and aggregate |
+| `streams_query.py` | `run_streams`: the same answer for streams picked in the Streams window instead of steps |
 
-- **The request format** (`query_spec.py`): the pydantic step models and `QuerySpec`, with their
-  validation. Malformed steps get a 422.
-- **`to_calls` / `apply_calls`**: each step becomes one `Call` on Acquirium's explore `Query`, and the
-  calls are chained onto `acq.query()`. Unset options are left out so Acquirium's defaults apply.
-- **`run_query(acq, spec)`**: runs `.metadata()` and returns `{"columns", "rows" (first `results.max_rows` of the settings),
-  "total_rows", "truncated"}`. An empty spec raises `ValueError`.
-- **Result options** (`shaping.py`): `QuerySpec.options` (`ResultOptions`) picks the table a run returns. The default
-  is the metadata table, which is never shaped. `view: "readings"` pulls the values of the matched streams instead (`readings.py`)
-  and shapes them by these options (a limit or group-by with the metadata view is rejected):
+## Steps
 
-  | Option | Readings view |
-  | --- | --- |
-  | `limit` | readings per stream (100 when unset, at most 100,000) |
-  | `order` | `desc` (default) is newest first, so a limit keeps the newest readings |
-  | `shape` | `wide` (a column per entity and stream) or `narrow` (a row per reading) |
-  | `group_by` | `data_alias` or `property_id`; one row per entity and stream, aggregating `value_numeric` |
-  | `aggregate` | `count`, `mean`, `min`, `max`, `sum`, `first`, `last` (`first`/`last` follow time) |
+Each step becomes one call on Acquirium's explore `Query`, chained onto `acq.query()`. Unset fields are left out so
+Acquirium's defaults apply.
 
-  Grouping and the wide layout are polars calls after the pull (Acquirium only limits and orders); the pull is
-  always narrow, and a grouped run ignores `shape`.
-
-  **Which entity a reading belongs to.** Acquirium's readings name a stream (`data_alias`, `property_id`) but not
-  the entity it hangs off. The metadata table does: each row pairs the entities of a match with the measurement
-  point. `pull_readings` finds the measurement columns of that table (the ones whose values are the readings'
-  properties), takes every other node column as an entity step, and joins on the property. The readings get one column
-  per entity step, named by the step's alias, holding the entity's label (the metadata table's `<alias>.label`,
-  else its identifier). A stream under several entities gets a row for each. Wide columns are named
-  `<entity> | <stream>` and sorted by entity, then stream, so an entity's columns sit together (with the property id added only if two streams would otherwise share a name), and grouping
-  adds the entity columns to the group keys. A query with no entity step
-  (only measurements) has no entity columns. The stream itself is named by its own label
-  (the metadata table's `<alias>.label` of the measurement node, e.g. `intake in flow rate`), because Acquirium's
-  `data_alias` is only the node's alias (`Pump_data`); a stream with no label keeps that alias.
-
-  Readings need a measurement step. Every cell of the answer is text (or null), as before.
-  An empty readings pull is never replaced by the metadata sample rows. Checked on the WaterTAP seawater-ro
-  data: grouping by stream and taking the mean gives real numbers. The pull uses `cast_value="float"`: numbers
-  stay in `value_numeric`, which the aggregates work on, and anything that is not a number stays in `value_text`.
-  (`cast_value="str"` would move every number into `value_text`, and every aggregate would come back empty.)
-- **`query_attributes()`**: the attributes steps can filter on, from Acquirium's `REGISTRY`.
-- **Text matching** (`resolve.py`; applies to class text and to filter values Acquirium matches by meaning, not to verbatim attributes like a label): `resolve_text(acq, text, kind)` returns the one node a text
-  names, or raises `ResolutionError` carrying the closest candidates (and the text that failed).
-  `run_query` checks every class and filter value this way before building the query.
-- **`to_python(spec, address)`**: the same calls as a standalone script that connects with
-  `acquirium.init(address=...)` and prints the `.metadata()` table. Leaves out the label includes
-  `run_query` adds for the page. An empty spec raises `ValueError` (a 400 from the route).
-
-| Step `kind` | Becomes | Main fields |
+| Step `kind` | Becomes | Notes |
 | --- | --- | --- |
-| `entity` | `.entity(cls, uri=, alias=, **filters)` | `cls`, `uri`, `alias` |
+| `entity` | `.entity(cls, uri=, alias=, **filters)` | |
 | `related` | `.related(cls, uri=, alias=, frm=, via=, direction=, max_depth=, nearest=, **filters)` | from an earlier alias to related things |
-| `measurement` | `.measurement(frm=, alias=, direction=, max_depth=, nearest=, **filters)` | measurement propertys; all streams if it's the first step |
-| `where` | `.where(target, **filters)` | at least one filter |
-| `include` | `.include(*names, of=, required=)` | extra output columns (no button in the page yet) |
+| `measurement` | `.measurement(frm=, alias=, direction=, max_depth=, nearest=, **filters)` | measurement properties; every stream if it is the first step |
+| `where` | `.where(target, **filters)` | needs at least one filter |
+| `include` | `.include(*names, of=, required=)` | extra columns (no button on the page yet) |
 | `refocus` | `.refocus(alias)` | point the query at an existing alias |
 
-A filter is `{ "attr": "medium", "value": "brine", "exclude": false }`; `exclude: true` becomes
-`medium=Not("brine")`.
+A filter is `{"attr": "medium", "value": "brine", "exclude": false}`; `exclude: true` becomes `medium=Not("brine")`.
+An entity or related step with no class and no alias is named `entity 1`, `related 2`, ... after its position.
+
+`run_query(acq, spec)` returns `{"columns", "rows", "total_rows", "truncated"}`: at most the `results.max_rows`
+setting's rows, every cell as text or null. An empty spec is a `ValueError` (400). `to_python(spec, address)` writes the
+same calls as a standalone script that connects with `acquirium.init(address=...)` and prints `.metadata()`, without
+the label includes `run_query` adds.
+
+## Result options
+
+`QuerySpec.options` picks the table a run returns. The default is the metadata table (what matched), which is never
+shaped. `view: "readings"` pulls the values of the matched streams instead; it needs a measurement step, and these
+options shape it (a limit or group-by with the metadata view is rejected):
+
+| Option | Effect |
+| --- | --- |
+| `limit` | readings per stream: 100 when unset, at most 100,000 |
+| `order` | `desc` (default) is newest first, so a limit keeps the newest readings |
+| `shape` | `wide` (a column per entity and stream) or `narrow` (a row per reading) |
+| `group_by` | `data_alias` or `property_id`: one row per entity and stream, aggregating `value_numeric` |
+| `aggregate` | `count`, `mean`, `min`, `max`, `sum`, `first`, `last` (`first`/`last` follow time) |
+
+Acquirium limits and orders the pull, which is always narrow; the wide layout and grouping are polars calls after it,
+and a grouped run ignores `shape`. The pull uses `cast_value="float"` so numbers stay in `value_numeric`, which the
+aggregates read (`"str"` would leave every aggregate empty).
+
+**Which entity a reading belongs to.** Acquirium's readings name a stream but not the entity it hangs off. The
+metadata table does, so `pull_readings` joins the two on the stream's property:
+
+- Each entity step adds a column, named by its alias, holding the entity's label (or identifier). A stream under
+  several entities gets a row for each. A query with only measurements has no entity columns.
+- A stream is named by its own label (`intake in flow rate`) rather than its node's alias (`Pump_data`).
+- When streams have units, a `unit` column holds each one's short name (`M3-PER-HR`).
+- Wide columns are named `<entity> | <stream> [unit: <unit>]`, sorted by entity and then stream. Two streams that
+  would share a name get their property id added. Grouping adds the entity columns to the group keys.
 
 ## When text does not match
 
-A text matches when its best score is at least the minimum candidate score setting (`resolution.min_score`,
-default 0.4) and the runner-up is not within the candidate tie margin (`resolution.margin`, default 0.1)
-of it. `resolution.candidate_count` (default 5) is how many candidates are asked for and listed. All three are
-user settings (`acquirium_gui/settings.py`, kept in `backend/settings.json`) read on every call, so a change applies to the next run. Otherwise the backend answers 400 with
-`{"detail", "candidates": [{"uri", "label", "score", "source"}], "text", "field"}` (`field` is "class" or the filter attribute the text was typed in), and the page lists the candidates.
-Two ontologies can define the same name (`pump` is both an ASHRAE 223 and a water ontology class), so
-a plain name can be reported as ambiguous.
+Class text, and filter values Acquirium matches by meaning (a medium, a unit; not literal attributes like a label),
+go through `resolve_text` before the query is built. A text matches when its best score is at least
+`resolution.min_score` (default 0.4) and the runner-up is more than `resolution.margin` (default 0.1) behind it;
+`resolution.candidate_count` (default 5) is how many candidates are listed. These are user settings, read on every
+call. Otherwise the route answers 400 with `{"detail", "candidates": [{"uri", "label", "score", "source"}], "text", "field"}`
+(`field` is `"class"` or the filter's attribute), and the page lists the candidates to pick from. Two ontologies can
+define the same name (`pump` is in ASHRAE 223 and the water ontology), so a plain name can be ambiguous.
 
 ## Safety
 
-Acquirium writes filter literals and identifiers into SPARQL without escaping them. Before calling it,
-`run_query` escapes literal values (a label, `data_source`, `app`), rejects identifier-like text that could
-break out of `<...>`, checks that an entity `uri` exists (Acquirium answers an unknown one with a made-up
-row), and drops `label` from include steps (a duplicate column crashes Acquirium).
+Acquirium writes filter literals and identifiers into SPARQL without escaping them. Before calling it, `build_query`:
+
+- escapes literal values (a label, `data_source`, `app`),
+- rejects identifier-like text that could break out of `<...>`,
+- checks that an entity `uri` exists (Acquirium answers an unknown one with a made-up row),
+- drops `label` (and, for readings, `unit`) from include steps, because a duplicate column crashes Acquirium.
+
+New query features must go through the same checks.
 
 ## Names, not identifiers
 
-The page avoids showing URIs. `run_query` adds `include("label")` after every entity and related step
-(measurements already have a label column), candidates always carry a label and a plain-words source,
-and the frontend merges each alias column with its label column (`display.ts`). TODO: a UI setting to
-show identifiers (`SHOW_IDENTIFIERS`). Entities cannot yet be picked by name: Class text names a class.
+The page avoids showing URIs: `run_query` adds `include("label")` after every entity and related step (measurements
+already have a label column), candidates carry a label and a plain-words source, and the frontend merges each alias
+column with its label column (`display.ts`). `SHOW_IDENTIFIERS` there is the switch for a future setting.
 
 ## Tests
 
 From `backend/`:
 
 ```bash
-uv run --extra dev python -m pytest tests/test_query_spec.py tests/test_resolve.py   # fast
-uv run --extra dev python -m pytest -m slow                                          # WaterTAP, see tests/README.md
+uv run --extra dev python -m pytest tests/test_query_spec.py tests/test_resolve.py tests/test_result_options.py tests/test_streams_query.py
+uv run --extra dev python -m pytest -m slow   # real queries on the WaterTAP data, see tests/README.md
 ```
-
-See [backend/tests/README.md](../../tests/README.md) for the TDD workflow and the WaterTAP setup.

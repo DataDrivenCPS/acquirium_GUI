@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, postJson, putJson } from '../../api/http'
+import { ApiError, NO_RESPONSE, postJson, putJson } from '../../api/http'
 import type { Settings, SettingsPayload } from '../../api/types'
 
 // How long to wait after the last edit before saving, so typing a number sends one request instead of one per key
 const SAVE_DELAY_MS = 300
-// The backend can take a while to start Acquirium, so the first load is retried until it answers
+// The backend can take a while to start Acquirium, so the first load, and a save that got no answer, are retried until it answers
 const RETRY_MS = 3000
 
 export type SaveState =
@@ -52,7 +52,7 @@ export function useSettings() {
     }
   }, [])
 
-  const saveNow = useCallback((next: Settings) => {
+  const saveNow = useCallback(function save(next: Settings) {
     const mine = ++latest.current
     setSave({ state: 'saving' })
     putJson<SettingsPayload>('/api/settings', next)
@@ -60,7 +60,10 @@ export function useSettings() {
         if (mine === latest.current) setSave({ state: 'saved' })
       })
       .catch((error: ApiError) => {
-        if (mine === latest.current) setSave({ state: 'error', message: error.message })
+        if (mine !== latest.current) return
+        setSave({ state: 'error', message: error.message })
+        // Fixes: an edit made while the backend was down was never saved. A newer edit or Reset all clears this retry.
+        if (error.status === NO_RESPONSE) timer.current = setTimeout(() => save(next), RETRY_MS)
       })
   }, [])
 

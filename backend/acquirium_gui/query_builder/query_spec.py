@@ -130,7 +130,7 @@ def _step_call(step: Step, number: int) -> Call:
         names = ("uri", "alias") if isinstance(step, EntityStep) else ("uri", "alias", "frm", "via", "direction", "max_depth", "nearest")
         options = _options(step, *names)
         if not step.cls and not step.alias:
-            options["alias"] = f"{step.kind} {number}"  # else Acquirium names the column with a bare number
+            options["alias"] = f"{step.kind} {number}"  # Fixes: Acquirium headed the column with a bare number ("0")
         return Call(step.kind, (step.cls,) if step.cls else (), {**options, **_filter_kwargs(step.filters)})
     if isinstance(step, MeasurementStep):
         return Call("measurement", (), {**_options(step, "frm", "alias", "direction", "max_depth", "nearest"), **_filter_kwargs(step.filters)})
@@ -181,7 +181,8 @@ def _safe_value(value: Any, literal: bool) -> Any:
     return _escape_literal(value) if literal else value
 
 def _safe_for_acquirium(calls: list[Call]) -> list[Call]:
-    """The calls with every user-typed value made safe to be written into Acquirium's query text."""
+    """The calls with every user-typed value made safe to be written into Acquirium's query text.
+    Fixes: values reached SPARQL unescaped, so a double quote was a 500 and injection text reached the query."""
     safe = []
     for call in calls:
         args = call.args
@@ -200,7 +201,8 @@ def _safe_for_acquirium(calls: list[Call]) -> list[Call]:
 def _check_text(acq: Any, spec: QuerySpec) -> None:
     """Raises ResolutionError, with candidates, for typed text that does not match one node confidently: class
     text, and filter values Acquirium matches by meaning (a medium, a unit). The query still gets the typed text.
-    Literal attributes (a label) are matched verbatim, and a value that is already an identifier needs no match."""
+    Literal attributes (a label) are matched verbatim, and a value that is already an identifier needs no match.
+    Fixes: filter values skipped the check class text gets, so an ambiguous one offered no candidates."""
     for step in spec.steps:
         if isinstance(step, (EntityStep, RelatedStep)) and step.cls:
             resolve_text(acq, step.cls, "class", field="class")
@@ -210,9 +212,10 @@ def _check_text(acq: Any, spec: QuerySpec) -> None:
                 resolve_text(acq, filter_.value, attribute.kind, field=filter_.attr)
 
 def _check_entities_exist(acq: Any, spec: QuerySpec) -> None:
-    """Raises ValueError for an entity or related step whose identifier is not in the graph. Without this,
-    Acquirium answers such a step with one made-up row. The identifier is checked for safety after Acquirium
-    expands a prefix (wbs:x) to a full identifier, because it is written into the query as <...>."""
+    """Raises ValueError for an entity or related step whose identifier is not in the graph. The identifier is
+    checked for safety after Acquirium expands a prefix (wbs:x) to a full identifier, because it is written into
+    the query as <...>.
+    Fixes: Acquirium answered an unknown identifier with one made-up row."""
     for step in spec.steps:
         if isinstance(step, (EntityStep, RelatedStep)) and step.uri:
             expanded = acq.client.expand_uri(step.uri)
@@ -226,7 +229,8 @@ def _with_labels(calls: list[Call]) -> list[Call]:
     """The calls with an include("label") right after each entity and related call, so every node comes back
     with its name and the page need not show identifiers. Measurement nodes already carry a label column, and
     including it again makes Acquirium fail on a duplicate column, so they are left alone. For the same reason
-    "label" is dropped from the user's own include calls (an include left with no names is dropped)."""
+    "label" is dropped from the user's own include calls (an include left with no names is dropped).
+    Fixes: include("label") on a measurement was a 500 (polars DuplicateError)."""
     labelled = []
     for call in calls:
         if call.method == "include":
@@ -261,7 +265,8 @@ def run_query(acq: Any, spec: QuerySpec) -> dict:
     None), "total_rows": int, "truncated": bool}.
 
     Raises ValueError for an empty spec, ResolutionError (a ValueError) for class text or a filter value
-    that does not match confidently, and Acquirium itself raises ValueError for queries it rejects. The backend turns ValueError into HTTP 400.
+    that does not match confidently, and Acquirium itself raises ValueError for queries it rejects. The routes
+    turn ValueError into HTTP 400.
     """
     query = build_query(acq, spec)
     if spec.options.view == "readings":
@@ -297,7 +302,7 @@ def table_result(table: Any) -> dict:
 
 def _format_call(call: Call) -> str:
     """One call as a line of the chained query, e.g. Call("entity", ("Pump",), {"alias": "p"}) -> ".entity('Pump', alias='p')"."""
-    partsOfCall = [] # to hold the pieces of the call/query
+    partsOfCall = []
     for arg in call.args:
         partsOfCall.append(repr(arg))
     for key, value in call.kwargs.items():
@@ -310,7 +315,7 @@ def to_python(spec: QuerySpec, address: str) -> str:
     calls as run_query, minus the label includes run_query adds for the page."""
     calls = to_calls(spec)
     if not calls:
-        raise ValueError("Add at least one step to see the query as Python") # if no query steps, generate error
+        raise ValueError("Add at least one step to see the query as Python")
 
     # Only import Not if one of the filters excludes a value
     uses_not = False
@@ -324,14 +329,14 @@ def to_python(spec: QuerySpec, address: str) -> str:
     if uses_not:
         lines.append("from acquirium.Client.explore import Not")
     lines.append("")
-    lines.append(f"acq = acquirium.init(address={address!r})") # the acq = acquirium.init(...) line
+    lines.append(f"acq = acquirium.init(address={address!r})")
     lines.append("")
 
     # Middle: the chained query, one call per line
     lines.append("table = (")
-    lines.append("    acq.query()") # indentation for readability
+    lines.append("    acq.query()")
     for call in calls:
-        lines.append("    " + _format_call(call)) # indentation for readability
+        lines.append("    " + _format_call(call))
 
     # Bottom: run it and show the table
     lines.append("    .metadata()")

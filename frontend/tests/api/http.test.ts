@@ -57,6 +57,12 @@ describe('postJson', () => {
     await expect(postJson('/api/run', {})).rejects.toMatchObject({ status: NO_RESPONSE, message: 'Backend unreachable' })
   })
 
+  // the dev server's proxy answers 502 when the backend is down, which used to read 'Request failed (HTTP 502)'
+  it('reports a gateway error with no answer of its own as an unreachable backend', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 502 })))
+    await expect(postJson('/api/run', {})).rejects.toMatchObject({ status: NO_RESPONSE, message: 'Backend unreachable' })
+  })
+
   it('lets a cancelled request reject with the AbortError, so callers can ignore it', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => {
       throw new DOMException('aborted', 'AbortError')

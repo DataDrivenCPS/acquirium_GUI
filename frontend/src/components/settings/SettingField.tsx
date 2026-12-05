@@ -12,12 +12,17 @@ type Props = {
   onValidityChange: (valid: boolean) => void // told whenever the box becomes valid or invalid, so the window can say what is not saved
 }
 
-// A valid entry: a number in range, and a whole number for whole-number settings
+// What the slider and the box of a decimal setting move by
+const DECIMAL_STEP = 0.01
+
+// A valid entry: a number in range, and a whole number for whole-number settings or a multiple of DECIMAL_STEP for the others
 function parse(text: string, range: SettingsRange, integer: boolean): number | null {
   if (text.trim() === '') return null
   const number = Number(text)
   if (!Number.isFinite(number) || number < range.min || number > range.max) return null
   if (integer && !Number.isInteger(number)) return null
+  // Fixes: the slider moved in 0.05s while the box took any decimal, so a typed 0.33 showed as 0.35 on the slider
+  if (!integer && Math.abs(number / DECIMAL_STEP - Math.round(number / DECIMAL_STEP)) > 1e-9) return null
   return number
 }
 
@@ -67,7 +72,7 @@ function SettingField({ spec, value, defaultValue, range, onChange, onReset, onV
             aria-label={`${spec.label} slider`}
             min={range.min}
             max={range.max}
-            step={0.05}
+            step={DECIMAL_STEP}
             value={invalid ? value : Number(text)}
             onChange={(event) => edit(event.target.value)}
           />
@@ -77,7 +82,7 @@ function SettingField({ spec, value, defaultValue, range, onChange, onReset, onV
           type="number"
           min={range.min}
           max={range.max}
-          step={spec.integer ? 1 : 0.05}
+          step={spec.integer ? 1 : DECIMAL_STEP}
           value={text}
           aria-invalid={invalid}
           aria-describedby={invalid ? `${id}-error` : undefined}
@@ -95,7 +100,7 @@ function SettingField({ spec, value, defaultValue, range, onChange, onReset, onV
       </div>
       {invalid && (
         <div id={`${id}-error`} className="settings-error">
-          Enter {spec.integer ? 'a whole number' : 'a value'} from {range.min} to {range.max}.
+          Enter {spec.integer ? 'a whole number' : 'a value'} from {range.min} to {range.max}{spec.integer ? '' : ` in steps of ${DECIMAL_STEP}`}.
         </div>
       )}
     </div>

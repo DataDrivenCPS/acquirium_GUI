@@ -73,7 +73,7 @@ describe('readings view', () => {
 
     // a time contains colons: it must not be shortened like an identifier
     expect(await within(results()).findByRole('cell', { name: '2026-01-01 00:00:00' })).toBeInTheDocument()
-    expect(within(results()).getByRole('columnheader', { name: 'Time' })).toBeInTheDocument()
+    expect(within(results()).getByRole('columnheader', { name: 'Time (UTC)' })).toBeInTheDocument()
     expect(panel()).toBeInTheDocument()
     const [first, second] = requestBodies(fetchMock, RUN) as { steps: unknown[]; options?: unknown }[]
     expect(second.steps).toEqual(first.steps)
@@ -88,7 +88,7 @@ describe('readings view', () => {
     await userEvent.click(viewReadings())
     const header = await within(results()).findByRole('columnheader', { name: 'Intake In (Flow Rate)' })
     expect(header).toHaveAttribute('title', 's223:Pump_data__intake in flow rate')
-    expect(within(results()).getByRole('columnheader', { name: 'Time' })).not.toHaveAttribute('title')
+    expect(within(results()).getByRole('columnheader', { name: 'Time (UTC)' })).toHaveAttribute('title', 'time') // renamed now, like Stream (data_alias)
   })
 
   it('puts the entity of each stream on top of its column, one heading over the streams that share it', async () => {
@@ -106,7 +106,7 @@ describe('readings view', () => {
     expect(within(results()).getByRole('columnheader', { name: 'Pump 2' })).toHaveAttribute('colspan', '1')
     expect(within(results()).getAllByRole('columnheader', { name: 'Intake In (Flow Rate)' })).toHaveLength(2)
     expect(within(results()).getByRole('columnheader', { name: 'Intake In (Tds Concentration)' })).toBeInTheDocument()
-    expect(within(results()).getByRole('columnheader', { name: 'Time' })).toHaveAttribute('rowspan', '2')
+    expect(within(results()).getByRole('columnheader', { name: 'Time (UTC)' })).toHaveAttribute('rowspan', '2')
   })
 
   it('applies a limit, an order and a layout from the panel', async () => {
@@ -173,7 +173,8 @@ describe('readings view', () => {
     expect(within(results()).getByText('Run a query to see its results.')).toBeInTheDocument()
   })
 
-  it('shows a rejected option as the builder error, like any rejected query', async () => {
+  // Fixes: these used to show in the builder, far from the options that caused them
+  it('shows a rejected option in the results window, beside the options, and not in the builder', async () => {
     mockFetch({
       ...routes,
       [RUN]: (body) =>
@@ -184,6 +185,23 @@ describe('readings view', () => {
     render(<QueryWorkspace streams={[]} />)
     await queryWithMeasurements()
     await userEvent.click(viewReadings())
-    expect(await within(builder()).findByRole('alert')).toHaveTextContent('options limit: Input should be greater than or equal to 1')
+    expect(await within(results()).findByRole('alert')).toHaveTextContent('options limit: Input should be greater than or equal to 1')
+    expect(within(builder()).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('still lists the closest matches in the builder when View readings meets unmatched text, since the pick list is there', async () => {
+    const PUMP = { uri: 'wbs:Pump', label: 'Pump', score: 0.82, source: null }
+    mockFetch({
+      ...routes,
+      [RUN]: (body) =>
+        (body as { options?: unknown }).options
+          ? { status: 400, body: { detail: "No confident match for 'pmp'", candidates: [PUMP], text: 'pmp', field: 'class' } }
+          : { body: METADATA },
+    })
+    render(<QueryWorkspace streams={[]} />)
+    await queryWithMeasurements()
+    await userEvent.click(viewReadings())
+    expect(await within(builder()).findByRole('list', { name: 'Closest matches' })).toBeInTheDocument()
+    expect(within(results()).queryByRole('alert')).not.toBeInTheDocument()
   })
 })

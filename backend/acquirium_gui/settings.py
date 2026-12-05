@@ -12,7 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 logger = logging.getLogger(__name__)
 
-# Where the settings are kept: backend/settings.json, wherever the server was started from
+# Where the settings are kept: next to the acquirium_gui package (backend/settings.json in a checkout), whatever the
+# working directory
 SETTINGS_FILE = Path(__file__).resolve().parent.parent / "settings.json"
 
 class ResolutionSettings(BaseModel):
@@ -41,7 +42,8 @@ DEFAULTS = Settings()
 
 def load(path: Path) -> Settings:
     """The settings saved in `path`; the defaults when the file is missing, unreadable or holds invalid values.
-    A file that exists but cannot be used is moved to `<name>.bak` first, so the next save cannot destroy it."""
+    A file that exists but cannot be used is moved to `<name>.bak` first.
+    Fixes: the next save overwrote an unusable file, losing what the user had in it."""
     path = Path(path)
     try:
         return Settings.model_validate(json.loads(path.read_text()))

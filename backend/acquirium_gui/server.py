@@ -96,12 +96,12 @@ app = FastAPI(lifespan=lifespan)
 def not_implemented(request: Request, error: NotImplementedError):
     return JSONResponse(status_code=501, content={"detail": str(error)})
 
-# Returns plain description for root
+# A description, so you can see the server is up
 @app.get("/")
 def root():
     return {"description": "Acquirium GUI Backend"}
 
-# Defines Acquirium sub-process server health
+# Acquirium's own health check
 @app.get("/server-health")
 def server_health():
     return acq.client.health()
@@ -129,6 +129,7 @@ def runtime_info():
 def settings_payload():
     return {"values": settings_store.get().model_dump(), "defaults": settings_store.DEFAULTS.model_dump(), "limits": settings_store.limits()}
 
+# The settings in force, their defaults and the range each accepts
 @app.get("/settings")
 def get_settings():
     return settings_payload()
@@ -169,7 +170,7 @@ def get_query_attributes():
 def query_python(spec: QuerySpec):
     try:
         return {"python": to_python(spec, acq.address)}
-    except ValueError as error: # ValueError whenever there are no steps in the query 
+    except ValueError as error:  # no steps
         return rejected(error)
 
 # A rejected query or text (Acquirium's ValueError: unknown alias, unresolvable text, ...) is a 400 with the
@@ -197,7 +198,8 @@ def query_run(spec: QuerySpec):
         result = run_query(acq, spec)
     except ValueError as error:
         return rejected(error)
-    # sample rows stand in only for the metadata table; an empty readings pull is shown as it is
+    # Sample rows stand in only for the metadata table; an empty readings pull is shown as it is.
+    # Fixes: an empty readings result was replaced by the sample rows, which have the metadata layout.
     if spec.options.view == "metadata" and not result["rows"] and not has_streams(acq):
         return {"source": "sample", **SAMPLE_QUERY_RESULT}
     return {"source": "live", **result}

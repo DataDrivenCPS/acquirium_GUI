@@ -1,4 +1,4 @@
-import type { Candidate, EntityStep, Filter, QueryStep, RelatedStep, StepKind } from '../../api/types'
+import type { Candidate, EntityStep, Filter, QueryAttribute, QueryStep, RelatedStep, StepKind } from '../../api/types'
 
 // The steps the builder has a button for (include steps are still understood by the backend)
 export type BuilderKind = Exclude<StepKind, 'include'>
@@ -37,13 +37,22 @@ export function fillPick(steps: QueryStep[], text: string, field: string | null,
   })
 }
 
-// Whether some step still holds exactly `text` (ignoring surrounding spaces) in a class box or a filter value,
-// which is where unmatched text can come from
-export function stepsContainText(steps: QueryStep[], text: string): boolean {
+// Whether some step still holds exactly `text` (ignoring surrounding spaces) where `field` says it was typed:
+// the places fillPick fills
+export function stepsContainText(steps: QueryStep[], text: string, field: string | null): boolean {
   const same = (value: string) => value.trim() === text.trim()
-  return steps.some(
-    (step) => (usesClass(step) && same(step.cls)) || ('filters' in step && step.filters.some((f) => same(f.value))),
+  // Fixes: `field` was ignored, so text left in the other kind of box kept a pick list whose picks filled nothing
+  return steps.some((step) =>
+    (field ?? 'class') === 'class' ? usesClass(step) && same(step.cls) : 'filters' in step && step.filters.some((f) => f.attr === field && same(f.value)),
   )
+}
+
+// The attributes a filter on this kind of step can use: entity attributes for equipment steps, data attributes for
+// measurement steps, and all of them for a where step, whose alias can name either.
+// Fixes: every step offered every attribute, and a data-only one on an equipment step matched nothing.
+export function attributesFor(kind: StepKind, attributes: QueryAttribute[]): QueryAttribute[] {
+  const role = kind === 'measurement' ? 'data' : kind === 'entity' || kind === 'related' ? 'entity' : null
+  return role === null ? attributes : attributes.filter((attribute) => attribute.roles.includes(role))
 }
 
 // The steps as the backend takes them: a picked node's identifier runs in place of the text shown, and

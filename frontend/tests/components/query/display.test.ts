@@ -56,6 +56,12 @@ describe('displayTable', () => {
     const dotted = table(['pump.v2', 'pump.v2.quantity_kind'], [['wbs:P1', 'quantitykind:Pressure']])
     expect(displayTable(dotted)).toEqual({ columns: ['pump.v2', 'pump.v2.quantity_kind'], rows: [['P1', 'quantitykind:Pressure']] })
   })
+
+  // A class picked from the closest matches runs as its identifier, and an alias left blank is named after it
+  it('names an alias column that Acquirium named after a class identifier by the readable end of it', () => {
+    const picked = table(['s223:Pump', 's223:Pump.label', 's223:Pump_data', 's223:Pump_data.label'], [['wbs:P1', 'Pump P1', 'wbs:f', 'flow']])
+    expect(displayTable(picked)).toEqual({ columns: ['Pump', 'Pump_data'], rows: [['Pump P1', 'flow']] })
+  })
 })
 
 describe('readableStream', () => {
@@ -88,9 +94,13 @@ describe('readableStream', () => {
 describe('readableHeaders', () => {
   it('names the fixed columns in plain words', () => {
     expect(readableHeaders(['time', 'data_alias', 'property_id', 'value_numeric', 'value_text'])).toEqual([
-      'Time', 'Stream', 'Stream Identifier', 'Value', 'Text Value',
+      'Time (UTC)', 'Stream', 'Stream Identifier', 'Value', 'Text Value', // readings times are UTC, unlike the Streams window's local times
     ])
     expect(readableHeaders(['data_alias', 'unit'])).toEqual(['Stream', 'Unit'])
+  })
+
+  it('names an entity column that Acquirium named after a class identifier by the readable end of it', () => {
+    expect(readableHeaders(['s223:Pump', 'data_alias', 'count'])).toEqual(['Pump', 'Stream', 'Count'])
   })
 
   it('names a summary column after its aggregate', () => {
@@ -99,17 +109,17 @@ describe('readableHeaders', () => {
   })
 
   it('shortens the stream columns', () => {
-    expect(readableHeaders(['time', 's223:Pump_data__intake in flow rate'])).toEqual(['Time', 'Intake In (Flow Rate)'])
+    expect(readableHeaders(['time', 's223:Pump_data__intake in flow rate'])).toEqual(['Time (UTC)', 'Intake In (Flow Rate)'])
   })
 
   it('tells a stream going in from one coming out of the same thing', () => {
     const columns = ['time', 'a__brine in tds', 'a__brine out tds']
-    expect(readableHeaders(columns)).toEqual(['Time', 'Brine In (Tds)', 'Brine Out (Tds)'])
+    expect(readableHeaders(columns)).toEqual(['Time (UTC)', 'Brine In (Tds)', 'Brine Out (Tds)'])
   })
 
   it('tells the same stream of two entities apart and names the entity column', () => {
     const columns = ['time', 'Pump 1 | a__intake in flow rate', 'Pump 2 | a__intake in flow rate']
-    expect(readableHeaders(columns)).toEqual(['Time', 'Pump 1 | Intake In (Flow Rate)', 'Pump 2 | Intake In (Flow Rate)'])
+    expect(readableHeaders(columns)).toEqual(['Time (UTC)', 'Pump 1 | Intake In (Flow Rate)', 'Pump 2 | Intake In (Flow Rate)'])
     expect(readableHeaders(['Pump', 'data_alias', 'mean(value)'])).toEqual(['Pump', 'Stream', 'Mean Value'])
   })
 

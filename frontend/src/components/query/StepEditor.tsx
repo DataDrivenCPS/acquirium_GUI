@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import type { Direction, Filter, QueryAttribute, QueryStep } from '../../api/types'
+import { attributesFor } from './steps'
 
 type StepEditorProps = {
   step: QueryStep
@@ -44,7 +45,11 @@ function MaxDepthField({ value, onChange }: { value: number | null; onChange: (v
         type="number"
         min={0}
         value={value ?? ''}
-        onChange={(event) => onChange(event.target.value === '' ? null : Number(event.target.value))}
+        onChange={(event) => {
+          const depth = event.target.value === '' ? null : Number(event.target.value)
+          // Fixes: a negative or fractional depth was sent as typed and refused by the backend
+          if (depth === null || (Number.isInteger(depth) && depth >= 0)) onChange(depth)
+        }}
       />
     </label>
   )
@@ -140,7 +145,7 @@ function StepEditor({ step, number, attributes, onChange, onRemove }: StepEditor
   // Replaces some fields of this step. The cast is safe: every patch below only names fields of this step's own kind.
   const set = (patch: Partial<QueryStep>) => onChange({ ...step, ...patch } as QueryStep)
   const filters = (): ReactNode =>
-    'filters' in step && <FilterList filters={step.filters} attributes={attributes} onChange={(next) => set({ filters: next })} />
+    'filters' in step && <FilterList filters={step.filters} attributes={attributes && attributesFor(step.kind, attributes)} onChange={(next) => set({ filters: next })} />
 
   return (
     <fieldset className="step">
@@ -156,7 +161,8 @@ function StepEditor({ step, number, attributes, onChange, onRemove }: StepEditor
         {step.kind === 'related' && (
           <>
             <TextField label="From alias" value={step.frm} onChange={(frm) => set({ frm })} />
-            <TextField label="Via" value={step.via} placeholder="e.g. feeds (blank: any)" onChange={(via) => set({ via })} />
+            {/* Fixes: the hint said "feeds", a predicate no ontology Acquirium ships has */}
+            <TextField label="Via" value={step.via} placeholder="e.g. connected to (blank: any)" onChange={(via) => set({ via })} />
           </>
         )}
         {step.kind === 'measurement' && (

@@ -8,18 +8,14 @@ import QueryResultsWindow from './QueryResultsWindow'
 import { fillPick, stepsContainText, toRequest } from './steps'
 import GraphWindow from '../graph/GraphWindow'
 
-// The three query windows. This component owns the steps being built and the result options: the builder
-// edits the steps, and Run sends them to POST /api/query/run for the results window. A run shows the metadata
-// (what matched); View readings in the results window runs the same steps again for the values of the matched
-// streams, and the data aggregation panel there shapes them. Nothing is sent before Run (or View readings, or
-// Apply, or before picking a closest match, which carries on with the run).
-// The streams picked in the Streams window are the other source of results: picking them shows their metadata
-// (POST /api/query/streams) in the same results window, and View readings and the aggregation panel work on
-// them too. Pressing Run in the builder takes the results back to the builder's query. The builder's steps are
-// kept either way, and clearing the picks leaves the last results showing.
-// The Python window shows the same steps as a Python script for the query
-// The Graph window shows the query steps as a graph visualization which maps connections in the plant
-// (POST /api/query/python, see hooks/useDebouncedPost).
+// The four query windows: Graph, Query builder, Python and Query results. This component owns the steps and the
+// result options, and runs them.
+// - Run sends the steps to POST /api/query/run, and the results window shows the metadata (what matched). View
+//   readings runs them again for the matched streams' values, which the aggregation panel shapes (Apply).
+//   Nothing else sends a run, except picking a closest match, which carries on with the run.
+// - Streams picked in the Streams window are the other source of results (POST /api/query/streams). Run takes the
+//   results back to the builder's query; the steps are kept either way, and clearing the picks clears their results.
+// - The Graph window draws the steps of the last Run; the Python window shows the current steps as a script.
 function QueryWorkspace({ streams }: { streams: string[] }) {
   const [steps, setSteps] = useState<QueryStep[]>([])
   const [options, setOptions] = useState<ResultOptions>(DEFAULT_OPTIONS) // what the user has chosen, run or not; its view is metadata or readings
@@ -28,24 +24,25 @@ function QueryWorkspace({ streams }: { streams: string[] }) {
   const [error, setError] = useState<RunError | null>(null)
   const [running, setRunning] = useState(false)
   const [source, setSource] = useState<'builder' | 'streams'>('builder') // whose results the window shows
-  const [streamsError, setStreamsError] = useState<string | null>(null) // why the picked streams could not be shown
+  const [resultsError, setResultsError] = useState<string | null>(null) // why a run started from the results window (or the picks) failed
   const latest = useRef(0) // the newest request; an answer to an older one (picks change faster than the backend answers) is dropped
   const hasMeasurements = steps.some((step) => step.kind === 'measurement') // only measurements have readings
   const [graphSteps, setGraphSteps] = useState<QueryStep[] | null>(null) // the steps of the last Run, for the graph window; null before any Run
 
 
-  // Runs `toRun` with `used` options (a pick runs the steps it has just changed, which state does not hold yet)
-  async function run(toRun: QueryStep[], used: ResultOptions = options) {
+  // Runs `toRun` with `used` options (a pick runs the steps it has just changed, which state does not hold yet).
+  // `shownIn` is the window the user acted in, which shows a failure.
+  async function run(toRun: QueryStep[], used: ResultOptions = options, shownIn: 'builder' | 'results' = 'builder') {
     setGraphSteps(toRun)
-    await send('builder', '/api/query/run', { steps: toRequest(toRun), options: toOptionsRequest(used) }, used)
+    await send('builder', '/api/query/run', { steps: toRequest(toRun), options: toOptionsRequest(used) }, used, shownIn)
   }
 
   // Shows the picked streams, with `used` options
   async function runStreams(points: string[], used: ResultOptions = options) {
-    await send('streams', '/api/query/streams', { points, options: toOptionsRequest(used) }, used)
+    await send('streams', '/api/query/streams', { points, options: toOptionsRequest(used) }, used, 'results')
   }
 
-  async function send(from: 'builder' | 'streams', url: string, body: unknown, used: ResultOptions) {
+  async function send(from: 'builder' | 'streams', url: string, body: unknown, used: ResultOptions, shownIn: 'builder' | 'results') {
     const request = ++latest.current
     setSource(from)
     setRunning(true)
@@ -55,18 +52,20 @@ function QueryWorkspace({ streams }: { streams: string[] }) {
       setResult(answer)
       setRan(used)
       setError(null)
-      setStreamsError(null)
+      setResultsError(null)
     } catch (caught) {
       if (request !== latest.current) return
       setResult(null) // a failed run must not leave the previous query's table up, as if it answered this one
       const failure = caught as Error
-      if (from === 'streams') {
-        setStreamsError(failure.message)
+      const { candidates, text, field } = failure instanceof ApiError ? failure : { candidates: [], text: null, field: null }
+      // Fixes: every failed run of the steps showed in the builder, so a bad Apply showed far from its options.
+      // Unmatched text still goes to the builder, where its pick list is.
+      if (shownIn === 'results' && text === null) {
+        setResultsError(failure.message)
         setError(null)
       } else {
-        const { candidates, text, field } = failure instanceof ApiError ? failure : { candidates: [], text: null, field: null }
         setError({ message: failure.message, candidates, text, field })
-        setStreamsError(null)
+        setResultsError(null)
       }
     } finally {
       if (request === latest.current) setRunning(false)
@@ -78,25 +77,36 @@ function QueryWorkspace({ streams }: { streams: string[] }) {
   const picked = streams.join('\n')
   useEffect(() => {
     if (picked !== '') void runStreams(picked.split('\n'))
+    // Fixes: taking off the last pick left a table of streams no longer picked; show an empty metadata view instead
+    else if (source === 'streams') {
+      latest.current++ // drops an answer still on its way
+      setSource('builder')
+      setRunning(false)
+      setResultsError(null)
+      setOptions(DEFAULT_OPTIONS)
+      setRan(DEFAULT_OPTIONS)
+      setResult(null)
+    }
     // only a change of picks should ask again, not a change of options
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picked])
 
   // Runs whatever the results window is showing again, with the given options
   function rerun(used: ResultOptions) {
-    void (source === 'streams' ? runStreams(streams, used) : run(steps, used))
+    void (source === 'streams' ? runStreams(streams, used) : run(steps, used, 'results'))
   }
 
   // Editing the steps while readings are showing makes those readings stale, so go back to an empty metadata view.
-  // Removing a step also drops a run error that no remaining step can cause: the error does not say which step
-  // it came from, so it stays only while some step still holds its text (an error with no text goes at once).
+  // A run error stays only while some step still holds its text where it was typed (an error with no text cannot
+  // be traced to a step, so removing any step drops it).
   function editSteps(next: QueryStep[]) {
     setSteps(next)
     // Removing a step updates the graph at once (adding or editing waits for Run, since half-typed steps are often incomplete)
     if (graphSteps !== null && next.length < steps.length) {
       setGraphSteps(next.length === 0 ? null : next)
     }
-    if (error && next.length < steps.length && (error.text === null || !stepsContainText(next, error.text))) setError(null)
+    // Fixes: the text was only looked for when a step was removed, so editing it away left a stale pick list
+    if (error && (error.text === null ? next.length < steps.length : !stepsContainText(next, error.text, error.field))) setError(null)
     if (source === 'builder' && options.view === 'readings') {
       setOptions(DEFAULT_OPTIONS)
       setRan(DEFAULT_OPTIONS)
@@ -139,7 +149,7 @@ function QueryWorkspace({ streams }: { streams: string[] }) {
         canViewReadings={(source === 'streams' || hasMeasurements) && !running}
         onBackToMetadata={backToMetadata}
         label={source === 'streams' ? `${streams.length} ${streams.length === 1 ? 'stream' : 'streams'} selected` : null}
-        error={source === 'streams' ? streamsError : null}
+        error={resultsError}
         
       />
     </>

@@ -111,6 +111,6 @@ describe('export from the query results window', () => {
     await screen.findByRole('columnheader', { name: 'Pump 1' })
     await exportAs('CSV')
     expect(saved[0].name).toMatch(/^query-readings-/)
-    expect(await read(saved[0].blob)).toBe('Time,Pump 1 | Intake In (Flow Rate)\r\n2026-01-01 00:00:00,1.5\r\n')
+    expect(await read(saved[0].blob)).toBe('Time (UTC),Pump 1 | Intake In (Flow Rate)\r\n2026-01-01 00:00:00,1.5\r\n')
   })
 })

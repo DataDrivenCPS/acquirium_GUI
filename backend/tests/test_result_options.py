@@ -129,6 +129,14 @@ def test_readings_group_by_count():
     assert shaped.columns == ["data_alias", "count"]
     assert shaped.rows() == [("flow", 2), ("temp", 2)]
 
+# Asserts that grouped rows come sorted by entity and stream, whatever order Acquirium pulled the readings in,
+# so a second Apply does not shuffle the table
+@pytest.mark.fast
+def test_readings_group_by_rows_are_sorted():
+    pulled = NARROW.reverse()  # temp's readings arrive first
+    shaped = shape_readings(pulled, ResultOptions(view="readings", group_by=["data_alias"], aggregate="count"))
+    assert shaped.rows() == [("flow", 2), ("temp", 2)]
+
 # Asserts that readings can only be grouped by the columns of the narrow layout that identify a stream
 @pytest.mark.fast
 def test_readings_group_by_unknown_column_is_rejected():

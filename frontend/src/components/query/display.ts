@@ -13,6 +13,10 @@ export function shortName(identifier: string): string {
 // user typed can itself contain a dot ('pump.v2'), so a dot alone does not make a column an attribute.
 const isAliasColumn = (column: string, columns: string[]) => !columns.some((other) => column.startsWith(`${other}.`))
 
+// Acquirium names an alias left blank after its class, which is an identifier when the class was picked from the closest
+// matches ('s223:Pump'). A stream column ('s223:Pump_data__flow') is not one: its two underscores mark the stream's label.
+const isIdentifier = (column: string) => /^[A-Za-z][\w+.-]*:\S+$/.test(column) && !column.includes('__')
+
 type Cell = string | null
 export type Table = { columns: string[]; rows: Cell[][] }
 
@@ -26,7 +30,7 @@ export function displayTable({ columns, rows }: Pick<QueryResult, 'columns' | 'r
     return !isLabelOfAnAlias
   })
   return {
-    columns: shown.map(({ column }) => column),
+    columns: shown.map(({ column }) => (isIdentifier(column) ? shortName(column) : column)), // Fixes: headers showed 's223:Pump'
     rows: rows.map((row) =>
       shown.map(({ column, index }) => {
         if (!isAliasColumn(column, columns)) return row[index]
@@ -40,15 +44,13 @@ export function displayTable({ columns, rows }: Pick<QueryResult, 'columns' | 'r
 // Capitalizes the first letter of each word, leaving the other letters alone so acronyms stay ('RO feed' -> 'RO Feed')
 const titleCase = (text: string) => text.replace(/(^|[\s(])([a-z])/g, (_, before: string, letter: string) => before + letter.toUpperCase())
 
-// A stream's column name reads 's223:Pump_data__intake in flow rate': the node it hangs off ('s223:Pump_data'),
-// two underscores, then the stream's own label. The part before the underscores is plumbing, and a label that
-// says where and what ('intake in flow rate') reads better as 'Intake In (Flow Rate)'. The 'in' or 'out' stays,
-// since a stream going in and one coming out of the same thing would otherwise read the same. Anything that
-// does not look like that is only capitalized.
-// In a wide readings table the name starts with the entity the stream belongs to ('Pump 1 | intake in flow
-// rate'). The entity is a name the user knows, so it is kept exactly as it is and only the stream is shortened.
+// Between the entity and the stream in a wide column name: 'Pump 1 | intake in flow rate'
 export const ENTITY_SEPARATOR = ' | '
-// A stream with a unit ends its column name with ' [unit: M3-PER-HR]'; it is shown as ' [M3-PER-HR]' after the stream.
+
+// A stream's name for display. Acquirium names it '<node>__<label>' ('s223:Pump_data__intake in flow rate'): the
+// node part is dropped, and a label that says where and what reads 'Intake In (Flow Rate)'. 'in'/'out' stays, so a
+// stream going in and one coming out of the same thing differ. Anything else is only capitalized.
+// An entity in front ('Pump 1 | ...') is kept exactly as named, and ' [unit: M3-PER-HR]' becomes ' [M3-PER-HR]'.
 export function readableStream(name: string): string {
   const unit = /\s\[unit: ([^\]]+)\]/.exec(name)
   if (unit) return `${readableStream(name.replace(unit[0], ''))} [${unit[1]}]`
@@ -61,7 +63,7 @@ export function readableStream(name: string): string {
 
 // The columns of the narrow and grouped readings tables, in plain words
 const FIXED_HEADERS: Record<string, string> = {
-  time: 'Time',
+  time: 'Time (UTC)', // Fixes: readings times are UTC, but read as local beside the Streams window's local times
   data_alias: 'Stream',
   property_id: 'Stream Identifier',
   value_numeric: 'Value',
@@ -70,12 +72,14 @@ const FIXED_HEADERS: Record<string, string> = {
   count: 'Count',
 }
 
-// Readable headers for a readings table: the fixed columns get plain words ('time' -> 'Time'), a summary column
+// Readable headers for a readings table: the fixed columns get plain words ('time' -> 'Time (UTC)'), a summary column
 // 'mean(value)' becomes 'Mean Value', and each stream column is shortened (see readableStream). If two streams
 // still shorten to the same text (the same label under two different nodes), those keep their whole names.
 export function readableHeaders(columns: string[]): string[] {
   const summary = (column: string) => /^(\w+)\(value\)$/.exec(column)
-  const short = columns.map((column) => FIXED_HEADERS[column] ?? (summary(column) ? titleCase(`${summary(column)![1]} value`) : readableStream(column)))
+  // Fixes: an entity column named after a picked class ('s223:Pump') went through readableStream and read 'S223:Pump'
+  const readable = (column: string) => (isIdentifier(column) ? shortName(column) : readableStream(column))
+  const short = columns.map((column) => FIXED_HEADERS[column] ?? (summary(column) ? titleCase(`${summary(column)![1]} value`) : readable(column)))
   return columns.map((column, index) => (short.filter((other) => other === short[index]).length > 1 ? column : short[index]))
 }
 

@@ -9,7 +9,7 @@ type ResultOptionsPanelProps = {
 }
 
 // The data aggregation panel below the readings: how many readings, in what order and layout, and whether to
-// summarize them per stream (grouping and summarizing need the narrow layout). Changing a choice sends nothing; Apply runs the query again with them.
+// summarize them per stream (which needs the narrow layout). Changing a choice sends nothing; Apply re-runs.
 function ResultOptionsPanel({ options, onChange, onApply, canApply }: ResultOptionsPanelProps) {
   const grouped = options.group_by !== ''
   const narrow = grouped || options.shape === 'narrow' // Group by (and Summarize with) are only shown once the narrow layout is chosen

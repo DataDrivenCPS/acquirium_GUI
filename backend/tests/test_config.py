@@ -30,47 +30,45 @@ def write_txt(tmp_path):
         return p
     return _write
 
-# Assert that we can load in a working Acq config via a config specifying an absolute path
+# Asserts that a config given by an absolute path loads
 @pytest.mark.fast
 def test_load_config_absolute(write_toml):
-    # returns temp path of toml 
     path = write_toml(LOCAL)
     config_dict = load_config(path)
     assert config_dict is not None
     assert config_dict['path'] == path
 
-# Assert that we can load in a working Acq config via a config in the same directory as the backend WD
+# Asserts that a config given by a path relative to the working directory loads
 @pytest.mark.fast
 def test_load_config_relative(write_toml_cwd):
-    # returns temp path of toml 
     path = write_toml_cwd(LOCAL)
     config_dict = load_config(path)
     assert config_dict is not None
     assert config_dict['path'] == path
 
-# Assert that we can not load in a working Acq config if the absolute path does not exist
+# Asserts that a config path that does not exist is a ConfigError naming the path
 @pytest.mark.fast
 def test_load_config_absolute_error(write_toml):
     path = Path("FakeDirectory/FakeDirectory/missing.toml")
     with pytest.raises(ConfigError, match="The config file specified does not exist.") as excinfo:
         load_config(path)
-    assert str(path) in str(excinfo.value) # Ensure the absolute path is not processed as a relative path
+    assert str(path) in str(excinfo.value)  # the message names the path as given
 
-# Assert that we can not load in a working Acq config if the relative path does not exist
+# Asserts that a relative config path that does not exist is a ConfigError
 @pytest.mark.fast
 def test_load_config_relative_error(write_toml_cwd):
     path = Path("missing.toml")
     with pytest.raises(ConfigError, match="The config file specified does not exist."):
         load_config(path)
 
-# Assert that we can not load in a working Acq config if it is not a TOML file
+# Asserts that a file that is not .toml is a ConfigError
 @pytest.mark.fast
 def test_load_config_non_toml(write_txt):
     path = write_txt(LOCAL)
     with pytest.raises(ConfigError, match="The config file must be a .toml file."):
         load_config(path)
 
-# Assert that a config that is incomplete/has errors is not loaded
+# Asserts that a TOML file with syntax errors is a ConfigError
 @pytest.mark.fast
 def test_load_config_error(write_toml):
     path = write_toml(BAD)

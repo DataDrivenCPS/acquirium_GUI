@@ -3,7 +3,7 @@ from acquirium_gui.graph import build_matched_graph
 import acquirium_gui.graph as graph_module
 from types import SimpleNamespace
 
-# This file holds tests for the functionality of the graph visualization window
+# Tests of graph.py: the nodes and edges the Graph window draws
 
 # One row per matched node: [uri, class, label], as the nodes query returns them
 P1_ROW = ['urn:swro/P1', 'https://watermetadata.org/ontology/watr#Pump', 'High-pressure Pump P1']
@@ -13,13 +13,13 @@ RO_ROW = ['urn:swro/RO', 'https://watermetadata.org/ontology/watr#ReverseOsmosis
 # One row per connection: [a, b], as the edges query returns them
 P1_TO_M1 = ['urn:swro/P1', 'urn:swro/M1']
 
-# tests that class names are properly shortened
+# Asserts that a node's class is shown by its local name
 @pytest.mark.fast
 def test_class_names_shortened():
     result = build_matched_graph([P1_ROW], [])
     assert result["nodes"][0]["class"] == "Pump"
 
-# tests that a node with no label gets its id as its label
+# Asserts that a node with no label is labelled with its id
 @pytest.mark.fast
 def test_none_label_is_id():
     result = build_matched_graph([['urn:swro/X', 'http://example.org#Thing', None]], [])

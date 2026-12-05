@@ -59,6 +59,8 @@ function resolutionDetails(body: unknown): { candidates: Candidate[]; text: stri
 
 // Status we give ApiError when no answer came back at all (the backend is down or unreachable)
 export const NO_RESPONSE = 0
+// Statuses a gateway (proxy) answers with when the server behind it did not answer
+const GATEWAY_ERRORS = [502, 503, 504]
 
 // Sends body as JSON with the given method (POST or PUT) and returns the JSON answer. Throws ApiError on an
 // error status or when the backend can't be reached. signal lets the caller cancel a request whose answer it
@@ -77,6 +79,9 @@ async function sendJson<T>(method: 'POST' | 'PUT', url: string, body: unknown, s
     throw new ApiError(NO_RESPONSE, 'Backend unreachable')
   }
   const data: unknown = await response.json().catch(() => undefined) // an error page may not be JSON
+  // A gateway in between (the dev server's proxy) answers 502-504 with no JSON of its own when the backend is down.
+  // Fixes: that read 'Request failed (HTTP 502)' instead of saying the backend is unreachable.
+  if (GATEWAY_ERRORS.includes(response.status) && data === undefined) throw new ApiError(NO_RESPONSE, 'Backend unreachable')
   if (!response.ok) {
     const { candidates, text, field } = resolutionDetails(data)
     throw new ApiError(response.status, errorMessage(response.status, data), candidates, text, field)
