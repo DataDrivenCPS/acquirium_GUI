@@ -12,12 +12,14 @@ def test_defaults():
     assert DEFAULTS.resolution.margin == 0.1
     assert DEFAULTS.resolution.candidate_count == 5
     assert DEFAULTS.results.max_rows == 1000
+    assert DEFAULTS.refresh.seconds == 60
 
 # Asserts that saved settings load back unchanged
 @pytest.mark.fast
 def test_save_then_load_round_trips(tmp_path):
     path = tmp_path / "settings.json"
-    changed = Settings.model_validate({"resolution": {"min_score": 0.7, "margin": 0.2, "candidate_count": 8}, "results": {"max_rows": 50}})
+    changed = Settings.model_validate({"resolution": {"min_score": 0.7, "margin": 0.2, "candidate_count": 8},
+                                       "results": {"max_rows": 50}, "refresh": {"seconds": 30}})
     save(changed, path)
     assert load(path) == changed
 
@@ -44,6 +46,7 @@ def test_partial_file_fills_defaults(tmp_path):
     loaded = load(path)
     assert loaded.results.max_rows == 10
     assert loaded.resolution == DEFAULTS.resolution
+    assert loaded.refresh == DEFAULTS.refresh  # so a file saved before a setting existed still loads
 
 # Asserts that values outside their range are rejected
 @pytest.mark.fast
@@ -51,6 +54,7 @@ def test_partial_file_fills_defaults(tmp_path):
     ("resolution", "min_score", -0.1), ("resolution", "min_score", 1.1),
     ("resolution", "margin", 2), ("resolution", "candidate_count", 1),
     ("resolution", "candidate_count", 21), ("results", "max_rows", 0), ("results", "max_rows", 100001),
+    ("refresh", "seconds", 0), ("refresh", "seconds", 3601), ("refresh", "seconds", 2.5),
 ])
 def test_out_of_range_is_rejected(group, name, value):
     with pytest.raises(ValidationError):
@@ -74,6 +78,7 @@ def test_limits_describe_every_setting():
     assert limits() == {
         "resolution": {"min_score": {"min": 0, "max": 1}, "margin": {"min": 0, "max": 1}, "candidate_count": {"min": 2, "max": 20}},
         "results": {"max_rows": {"min": 1, "max": 100000}},
+        "refresh": {"seconds": {"min": 1, "max": 3600}},
     }
 
 # Asserts that a setting without a lower or upper bound does not break the limits the UI asks for

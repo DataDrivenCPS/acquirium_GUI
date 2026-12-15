@@ -1,14 +1,16 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import SettingsPanel from '../../../src/components/settings/SettingsPanel'
+import { setRefreshSeconds, usePolledJson } from '../../../src/hooks/usePolledJson'
 import { mockFetch, requestBodies } from '../../support/mockFetch'
 
 // What GET /api/settings answers: the values in force, the defaults to reset to, and each value's range
-const DEFAULTS = { resolution: { min_score: 0.4, margin: 0.1, candidate_count: 5 }, results: { max_rows: 1000 } }
+const DEFAULTS = { resolution: { min_score: 0.4, margin: 0.1, candidate_count: 5 }, results: { max_rows: 1000 }, refresh: { seconds: 60 } }
 const LIMITS = {
   resolution: { min_score: { min: 0, max: 1 }, margin: { min: 0, max: 1 }, candidate_count: { min: 2, max: 20 } },
   results: { max_rows: { min: 1, max: 100000 } },
+  refresh: { seconds: { min: 1, max: 3600 } },
 }
 const payload = (values = DEFAULTS) => ({ values, defaults: DEFAULTS, limits: LIMITS })
 
@@ -62,7 +64,7 @@ describe('SettingsPanel', () => {
     expect(screen.getByText('Maximum Rows')).not.toBeVisible()
   })
 
-  it('opens with only the Query results group expanded, and each group bar toggles its settings', async () => {
+  it('opens with the Query results and Live data groups expanded, and each group bar toggles its settings', async () => {
     mockFetch({ 'GET /api/settings': { body: payload() } })
     render(<SettingsPanel />)
     await loaded()
@@ -70,6 +72,7 @@ describe('SettingsPanel', () => {
     const resolution = screen.getByRole('button', { name: /Text resolution/ })
     const results = screen.getByRole('button', { name: /Query results/ })
     expect(results).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /Live data/ })).toHaveAttribute('aria-expanded', 'true')
     expect(resolution).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByText('Candidates Shown')).not.toBeVisible()
 
@@ -86,6 +89,25 @@ describe('SettingsPanel', () => {
     expect(await screen.findByLabelText('Maximum Rows')).toHaveValue(250)
     expect(screen.getByText('The maximum amount of rows for every query result.')).toBeInTheDocument()
     expect(screen.getByText('If multiple candidate scores are within this margin, the candidate pick list is triggered.')).toBeInTheDocument()
+  })
+
+  it('has the refresh rate, in seconds, under Live data', async () => {
+    mockFetch({ 'GET /api/settings': { body: payload({ ...DEFAULTS, refresh: { seconds: 30 } }) } })
+    render(<SettingsPanel />)
+    await openPanel()
+    expect(await screen.findByLabelText('Refresh Rate (seconds)')).toHaveValue(30)
+    expect(screen.getByText('range 1 to 3600')).toBeInTheDocument()
+    expect(screen.getByText('The seconds between two updates of the streams, the drivers and the status.')).toBeInTheDocument()
+  })
+
+  it('leaves out a group the backend does not send, as one started before the setting existed does not', async () => {
+    const { refresh: _, ...before } = DEFAULTS
+    mockFetch({ 'GET /api/settings': { body: { values: before, defaults: before, limits: LIMITS } } })
+    render(<SettingsPanel />)
+    await loaded()
+    await openPanel()
+    expect(screen.getByText('Maximum Rows')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Live data/ })).not.toBeInTheDocument()
   })
 
   it('saves an edit to the backend with every setting, and then says Saved', async () => {
@@ -245,5 +267,46 @@ describe('SettingsPanel', () => {
     const maxRows = await screen.findByLabelText('Maximum Rows')
     await userEvent.type(maxRows, '5')
     expect(await screen.findByText(/Not saved: results max_rows: too big/)).toBeInTheDocument()
+  })
+})
+
+// The refresh rate is the one setting the page itself uses: it is how long the polls (usePolledJson) wait
+describe('SettingsPanel refresh rate', () => {
+  // A stand-in for a window that lists live data
+  function Streams() {
+    usePolledJson('/api/streams')
+    return null
+  }
+  const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const asked = (fetchMock: ReturnType<typeof mockFetch>, url: string) => fetchMock.mock.calls.filter(([called]) => called === url).length
+
+  it('makes the polls wait the saved refresh rate, and a new one as soon as it is typed', async () => {
+    vi.useFakeTimers()
+    const saved = { ...DEFAULTS, refresh: { seconds: 10 } }
+    const fetchMock = mockFetch({
+      'GET /api/settings': { body: payload(saved) },
+      'PUT /api/settings': (body) => ({ body: payload(body as typeof DEFAULTS) }),
+      'GET /api/streams': { body: {} },
+    })
+    try {
+      render(
+        <>
+          <Streams />
+          <SettingsPanel />
+        </>,
+      )
+      await advance(0) // the settings and the first streams arrive
+      await advance(9000)
+      expect(asked(fetchMock, '/api/streams')).toBe(1) // not after 3 s: the saved rate is 10 s
+      await advance(1000)
+      expect(asked(fetchMock, '/api/streams')).toBe(2)
+
+      fireEvent.change(screen.getByLabelText('Refresh Rate (seconds)'), { target: { value: '2' } })
+      await advance(2000)
+      expect(asked(fetchMock, '/api/streams')).toBe(3)
+      expect(requestBodies(fetchMock, 'PUT /api/settings')).toEqual([{ ...DEFAULTS, refresh: { seconds: 2 } }])
+    } finally {
+      setRefreshSeconds(3)
+    }
   })
 })

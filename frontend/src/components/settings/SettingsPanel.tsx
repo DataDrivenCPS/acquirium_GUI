@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { setRefreshSeconds } from '../../hooks/usePolledJson'
 import StatusDot from '../status/StatusDot'
 import { GROUPS } from './fields'
 import SettingField from './SettingField'
@@ -21,6 +22,14 @@ function SettingsPanel() {
   const windowId = useId()
   const panelRef = useRef<HTMLElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
+
+  // The refresh rate is the one setting the page itself uses: hand it to the polls when the settings arrive and
+  // whenever it is changed. (?. because a backend started before this setting existed does not send it:
+  // `npm run dev` reloads the page after an edit, but not the backend.)
+  const refreshSeconds = values?.refresh?.seconds
+  useEffect(() => {
+    if (refreshSeconds !== undefined) setRefreshSeconds(refreshSeconds)
+  }, [refreshSeconds])
 
   // While the window is open, listen to the whole page for Escape and for clicks outside the panel
   useEffect(() => {
@@ -82,7 +91,8 @@ function SettingsPanel() {
           </span>
         </div>
         {payload && values ? (
-          GROUPS.map((group) => (
+          // a group the backend does not send is left out (see refreshSeconds above)
+          GROUPS.filter((group) => group.key in values).map((group) => (
             <SettingsGroup key={group.key} title={group.title} startsOpen={group.startsOpen}>
               {group.fields.map((spec) => {
                 const section = values[group.key] as Record<string, number>

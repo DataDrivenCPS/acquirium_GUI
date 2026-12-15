@@ -32,11 +32,19 @@ class ResultSettings(BaseModel):
     # Most rows of the final table one query run sends back; the rest are counted but left out
     max_rows: int = Field(default=1000, ge=1, le=100_000)
 
+class RefreshSettings(BaseModel):
+    """How often the page asks for new data. The backend only keeps this one: the page reads it and paces its own
+    requests (see frontend/src/hooks/usePolledJson.ts)."""
+    model_config = ConfigDict(extra="forbid")
+    # Seconds the page waits between two updates of the streams, the drivers and the status
+    seconds: int = Field(default=60, ge=1, le=3600)
+
 class Settings(BaseModel):
     """Every setting, grouped the way the Settings window groups them."""
     model_config = ConfigDict(extra="forbid")
     resolution: ResolutionSettings = ResolutionSettings()
     results: ResultSettings = ResultSettings()
+    refresh: RefreshSettings = RefreshSettings()
 
 DEFAULTS = Settings()
 

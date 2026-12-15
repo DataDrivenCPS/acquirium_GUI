@@ -60,4 +60,19 @@ export const GROUPS: GroupSpec[] = [
       },
     ],
   },
+  {
+    // the one group the page itself uses: SettingsPanel hands it to the polls (hooks/usePolledJson.ts)
+    key: 'refresh',
+    title: 'Live data',
+    startsOpen: true,
+    fields: [
+      {
+        name: 'seconds',
+        label: 'Refresh Rate (seconds)',
+        description: 'The seconds between two updates of the streams, the drivers and the status.',
+        integer: true,
+        slider: false,
+      },
+    ],
+  },
 ]

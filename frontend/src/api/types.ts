@@ -167,6 +167,7 @@ export type ResultOptions = {
 export type Settings = {
   resolution: { min_score: number; margin: number; candidate_count: number }
   results: { max_rows: number }
+  refresh: { seconds: number } // how long the page waits between two updates of its live data
 }
 export type SettingsRange = { min: number; max: number }
 // What GET /settings answers: the values in force, the defaults to reset to, and the range each value accepts

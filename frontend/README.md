@@ -55,7 +55,9 @@ src/
   api/types.ts          shapes of the backend's JSON; keep in sync with backend/acquirium_gui/server.py
   api/http.ts           postJson / putJson: send JSON, throw ApiError with a readable message (and candidates)
   format.ts             formatValue, formatTime, localName, unitName
-  hooks/                usePolledJson (GET every 3 s), useDebouncedPost (POST once edits pause for 300 ms)
+  hooks/                usePolledJson (GET, and again after each answer once the Refresh Rate setting has passed, 1 minute
+                        by default; components asking for the same URL share one poll),
+                        useDebouncedPost (POST once edits pause for 300 ms)
   components/
     layout/             Window (titled, collapsible panel; flags sample data), DataTable, PolledBody, CollapseToggle
     streams/            Streams window and its filter; clicking rows picks streams (the picks live in App)

@@ -5,7 +5,8 @@ import acquirium_gui.server as server
 import acquirium_gui.settings as settings
 from acquirium_gui.settings import DEFAULTS, Settings
 
-CHANGED = {"resolution": {"min_score": 0.7, "margin": 0.2, "candidate_count": 8}, "results": {"max_rows": 50}}
+CHANGED = {"resolution": {"min_score": 0.7, "margin": 0.2, "candidate_count": 8}, "results": {"max_rows": 50},
+           "refresh": {"seconds": 30}}
 
 @pytest.fixture
 def api(tmp_path, monkeypatch):

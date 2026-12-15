@@ -45,7 +45,7 @@ The `ACQUIRIUM_GUI_CONFIG` and `ACQUIRIUM_GUI_ADDRESS` environment variables are
 
 ## Settings
 
-The Settings window's values (text matching thresholds, maximum result rows) live in `settings.py` and are saved to
+The Settings window's values (text matching thresholds, maximum result rows, the page's refresh rate) live in `settings.py` and are saved to
 `backend/settings.json` (gitignored) on every change and at shutdown. An unreadable file is moved to
 `settings.json.bak` and the defaults are used. To add a setting: add a field to the pydantic model in `settings.py`
 (its `ge`/`le` bounds become the range the page shows), then add it to the `Settings` type in
