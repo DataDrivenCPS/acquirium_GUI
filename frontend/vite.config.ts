@@ -2,6 +2,24 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+// The port the backend listens on under npm run dev, unless a --port flag names another
+const DEFAULT_API_PORT = 8000
+
+// The backend's port under npm run dev. The dev script (package.json) gives Vite the backend's flags too, after a
+// `--` that makes Vite ignore them, so `npm run dev -- --port 8001` moves the backend and this proxy together.
+// The last --port wins, as in the backend's own flag parser. Flags before the `--` are Vite's (its --port is the page's).
+export function apiPort(argv: string[]): number {
+  const separator = argv.indexOf('--')
+  if (separator < 0) return DEFAULT_API_PORT
+  const flags = argv.slice(separator + 1)
+  let port = DEFAULT_API_PORT
+  flags.forEach((flag, index) => {
+    const value = flag === '--port' ? flags[index + 1] : flag.startsWith('--port=') ? flag.slice('--port='.length) : undefined
+    if (value !== undefined && /^\d+$/.test(value)) port = Number(value)
+  })
+  return port
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
@@ -16,7 +34,7 @@ export default defineConfig({
   server: { // the development server (npm run dev)
     proxy: { // request paths Vite forwards instead of serving itself
       '/api': { // any request starting with /api, sent on unchanged: the backend serves its API under /api
-        target: 'http://127.0.0.1:8000',
+        target: `http://127.0.0.1:${apiPort(process.argv)}`, // process.argv: the command line Vite was started with
       },
     },
   },

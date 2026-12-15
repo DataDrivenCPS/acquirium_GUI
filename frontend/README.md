@@ -1,7 +1,8 @@
 # Frontend
 
 The page: a React + TypeScript + Vite app. It calls the backend only through relative `/api/...` URLs, which
-Vite's dev server proxies to `http://127.0.0.1:8000` (`vite.config.ts`).
+Vite's dev server proxies to the backend on `http://127.0.0.1:8000`, or on the port a `--port` flag names
+(`vite.config.ts`).
 
 This folder's `package.json` is also the project's launcher: `npm install` here sets up the Python environment too,
 and `npm run dev` starts the backend with the page. Setup is in the [root README](../README.md).
@@ -13,7 +14,7 @@ Run them from this folder; there is no `package.json` anywhere else.
 | Command | What it does |
 | --- | --- |
 | `npm install` | Installs packages, then runs `uv sync` for `../backend` |
-| `npm run dev` | Backend on :8000 and the page on :5173; one Ctrl+C stops both. Flags after `--` go to the backend |
+| `npm run dev` | Backend on :8000 and the page on :5173; one Ctrl+C stops both. Flags after `--` go to the backend; `--port` also moves the page's proxy ([below](#another-backend-port)) |
 | `npm run dev:web` / `npm run dev:api` | Only the page / only the backend |
 | `npm start` | Builds the page, then serves it and the API from the backend alone on :8008 |
 | `npm test` | Fast backend tests, then frontend tests (a backend failure skips the frontend) |
@@ -22,6 +23,20 @@ Run them from this folder; there is no `package.json` anywhere else.
 | `npm run build` | Type-checks the app and the tests (`tsc -b`), then builds the page into `../backend/acquirium_gui/web/` (gitignored) |
 | `npm run build:wheel` | `npm run build`, then the installable wheel into `../backend/dist/` |
 | `npm run lint` | oxlint |
+
+### Another backend port
+
+When something else holds port 8000 (an Acquirium server you attach to with `--address` often does), give the
+backend another one:
+
+```bash
+npm run dev -- --address http://127.0.0.1:8000 --port 8001
+```
+
+The `dev` script hands the same flags to Vite after a `--`, which makes Vite ignore them, and `vite.config.ts`
+reads `--port` from there, so the page's `/api` proxy follows the backend. The page stays on :5173. In two
+terminals: `npm run dev:api -- --port 8001` and `npm run dev:web -- -- --port 8001` (the second `--` keeps the flag
+from being Vite's own `--port`, which is the page's).
 
 Windows notes:
 

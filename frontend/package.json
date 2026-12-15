@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "postinstall": "uv sync --directory ../backend --extra dev",
-    "dev": "concurrently --passthrough-arguments --kill-others --names api,web --prefix-colors blue,green \"uv run --directory ../backend python -m acquirium_gui --port 8000 {@}\" \"node node_modules/vite/bin/vite.js\" --",
+    "dev": "concurrently --passthrough-arguments --kill-others --names api,web --prefix-colors blue,green \"uv run --directory ../backend python -m acquirium_gui --port 8000 {@}\" \"node node_modules/vite/bin/vite.js -- {@}\" --",
     "dev:web": "vite",
     "dev:api": "uv run --directory ../backend python -m acquirium_gui --port 8000",
     "build": "tsc -b && vite build",

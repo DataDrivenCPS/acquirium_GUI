@@ -47,6 +47,12 @@ def test_port_must_be_a_number(capsys):
     assert exit_info.value.code == 2
 
 
+# Asserts that a later --port replaces an earlier one, which is how `npm run dev -- --port 8001` overrides the dev script's own --port 8000
+@pytest.mark.fast
+def test_a_later_port_flag_wins():
+    assert cli.parse_args(["--port", "8000", "--address", "http://127.0.0.1:8000", "--port", "8001"]).port == 8001
+
+
 @pytest.mark.fast
 def test_help_lists_every_flag(capsys):
     with pytest.raises(SystemExit) as exit_info:

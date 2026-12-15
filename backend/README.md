@@ -10,7 +10,7 @@ Normally `npm run dev` in `frontend/` starts it (see the [root README](../README
 folder:
 
 ```bash
-uv run python -m acquirium_gui --port 8000    # 8000 is the port the Vite dev server proxies /api to
+uv run python -m acquirium_gui --port 8000    # 8000 is the port the Vite dev server proxies /api to by default
 ```
 
 Installed from the wheel, the same launcher is the `acquirium-gui` command (default port 8008). It serves the API
@@ -30,7 +30,8 @@ stopped, and `/runtime-info` reports `"mode": "attached"`. Otherwise the backend
 The working directory is `backend/` under npm or `uv run`, and wherever you run `acquirium-gui` when installed.
 
 - `config.py` only checks that the file exists, ends in `.toml` and parses; Acquirium reads its contents.
-- Don't set Acquirium's `[server] port` to the port this server listens on.
+- Don't set Acquirium's `[server] port` to the port this server listens on. Under `npm run dev` that is 8000; when
+  the Acquirium you attach to holds it, add `--port 8001` ([frontend README](../frontend/README.md#another-backend-port)).
 - With `exact_only = false`, Acquirium's first start builds text-matching indexes, which can take up to 15 minutes.
 - To see live data without a plant, give Acquirium its built-in system-metrics driver:
 
