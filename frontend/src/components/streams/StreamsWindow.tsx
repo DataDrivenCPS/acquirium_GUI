@@ -1,31 +1,15 @@
 import { useState } from 'react'
-import type { Stream, StreamsResponse } from '../../api/types'
+import type { StreamsResponse } from '../../api/types'
 import { usePolledJson } from '../../hooks/usePolledJson'
-import DataTable, { type Column } from '../layout/DataTable'
 import PolledBody from '../layout/PolledBody'
 import Window from '../layout/Window'
-import { formatTime, formatValue, localName, NONE, unitName } from '../../format'
+import { WINDOW_COLUMNS } from './columns'
 import { matchesFilter } from './filter'
-
-const COLUMNS: Column<Stream>[] = [
-  { header: 'Label', cell: (s) => s.label ?? NONE }, // ?? uses the right side when the left is null
-  { header: 'Latest value', cell: (s) => formatValue(s.latest_value), numeric: true },
-  { header: 'Unit', cell: (s) => <abbr title={s.unit ?? undefined}>{unitName(s.unit)}</abbr> },
-  { header: 'Latest reading (local time)', cell: (s) => formatTime(s.latest_time) },
-  { header: 'Quantity kind', cell: (s) => <abbr title={s.quantity_kind ?? undefined}>{localName(s.quantity_kind)}</abbr> },
-  { header: 'Source', cell: (s) => s.data_source ?? NONE },
-  { header: 'Property', cell: (s) => <code>{s.point}</code> },
-]
+import StreamsTable from './StreamsTable'
 
 type StreamsWindowProps = {
   selected: string[] // the points of the streams picked so far
   onSelect: (points: string[]) => void
-}
-
-// The selection after a click on `point`: a plain click picks just that stream; with Ctrl (or Cmd on a Mac) held, it is added to the picks, or taken out if it is already one
-function clicked(selected: string[], point: string, additive: boolean): string[] {
-  if (!additive) return [point]
-  return selected.includes(point) ? selected.filter((other) => other !== point) : [...selected, point]
 }
 
 // Every stream Acquirium records, with its newest reading, refreshed every few seconds. Clicking a stream picks
@@ -51,12 +35,11 @@ function StreamsWindow({ selected, onSelect }: StreamsWindowProps) {
                 />
                 <span>{shown.length} of {streams.length} streams</span>
               </div>
-              <DataTable
-                columns={COLUMNS}
-                rows={shown}
-                rowKey={(s) => s.point}
-                selected={(s) => selected.includes(s.point)}
-                onRowClick={(s, event) => onSelect(clicked(selected, s.point, event.ctrlKey || event.metaKey))}
+              <StreamsTable
+                columns={WINDOW_COLUMNS}
+                streams={shown}
+                selected={selected}
+                onSelect={onSelect}
                 empty={streams.length === 0 ? 'No streams.' : 'No streams match the filter.'}
               />
             </>

@@ -65,7 +65,7 @@ Paths are shown without the `/api` prefix (`GET /api/streams`, and so on). Each 
 | `GET /settings` | the settings' values, defaults and allowed ranges |
 | `PUT /settings` | saves new settings and applies them to the next request (422 when out of range) |
 | `POST /settings/reset` | puts every setting back to its default |
-| `GET /streams` | every stream with its newest reading |
+| `GET /streams` | every stream with its newest reading and where it sits (host, host type, processes) |
 | `GET /drivers` | the drivers Acquirium runs |
 | `GET /query/attributes` | the attributes query steps can filter on |
 | `POST /query/python` | the steps as a Python script |

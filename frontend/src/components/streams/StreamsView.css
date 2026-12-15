@@ -1,0 +1,102 @@
+/* The Streams page: the filters in a column on the left, the list of streams in the rest of the width */
+.streams-view {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr); /* the list may shrink; a wide table scrolls inside its block */
+  grid-template-areas: 'filters streams';
+  gap: 12px;
+  align-items: start; /* each block is as tall as its own contents, not stretched to the other's height */
+
+  /* both blocks scroll inside themselves instead of making the whole page long;
+     140px is about what the page header, a block's title bar and the margins take */
+  .window-body {
+    max-height: calc(100svh - 140px);
+  }
+
+  /* the two title bars are equally tall, though only the Filters one holds a button */
+  .window-header {
+    min-height: 26px;
+  }
+
+  /* on a narrow screen the filters go on top, in less height so the list is still in view */
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'filters' 'streams';
+
+    .window--filters .window-body {
+      max-height: 40svh;
+    }
+  }
+}
+
+/* A table cell stays on one line (see .data-table), so a few long labels and equipment names would push the
+   readings out of view. Here those names wrap onto more lines when the table is wider than its block; each keeps
+   the width of about 22 characters, so it never breaks at every word. */
+.streams-view .stream-name {
+  display: inline-block; /* an inline-block can have a min-width; a plain span cannot */
+  min-width: 22ch;
+  white-space: normal;
+}
+
+/* the search bar, as wide as the filter column */
+.stream-search {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* one facet: its title over its toggle buttons, which wrap onto as many lines as they need */
+.facet {
+  margin-top: 12px;
+
+  h3 {
+    margin: 0 0 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-h);
+  }
+}
+
+.facet-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* a toggle button: outlined while off, filled in while picked (aria-pressed), faded when no stream would match */
+.facet-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5; /* the page's line height is set for running text and would make each button a third taller */
+  cursor: pointer;
+
+  /* only a button that is off gets the hover tint, so one just picked looks picked while the pointer is still on it */
+  &:hover:not(:disabled):not([aria-pressed='true']) {
+    background: var(--code-bg);
+    color: var(--text-h);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--text-h);
+    background: var(--text-h);
+    color: var(--bg);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+/* how many streams the button would show, smaller, with digits of equal width */
+.facet-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}

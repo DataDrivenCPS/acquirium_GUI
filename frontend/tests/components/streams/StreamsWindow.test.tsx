@@ -21,6 +21,16 @@ describe('StreamsWindow', () => {
     expect(within(streamsWindow()).queryByText('Sample data')).not.toBeInTheDocument()
   })
 
+  it('has the source and the property identifier of each stream as its last columns', async () => {
+    mockFetch({ 'GET /api/streams': { body: { source: 'live', streams: [CPU, PUMP_STATE] } } })
+    render(<StreamsWindow selected={[]} onSelect={() => {}} />)
+    await screen.findByText('2 of 2 streams')
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Label', 'Latest value', 'Unit', 'Latest reading (local time)', 'Quantity kind', 'Source', 'Property'])
+    const pumpRow = screen.getByRole('cell', { name: 'Pump state' }).closest('tr')!
+    expect(within(pumpRow).getByRole('cell', { name: 'SCADA' })).toBeInTheDocument()
+    expect(within(pumpRow).getByRole('cell', { name: 'plant:pump_state' })).toBeInTheDocument()
+  })
+
   it('shows unitless streams as unitless, with the full name as alt text', async () => {
     mockFetch({ 'GET /api/streams': { body: { source: 'live', streams: [{ ...CPU, unit: 'unit:UNITLESS' }] } } })
     render(<StreamsWindow selected={[]} onSelect={() => {}} />)

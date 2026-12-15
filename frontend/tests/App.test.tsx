@@ -39,4 +39,30 @@ describe('App', () => {
     expect(requestBodies(fetchMock, 'POST /api/query/streams').at(-1)).toEqual({ points: [CPU.point, PUMP_STATE.point] })
     expect(within(streams).getAllByRole('row', { selected: true })).toHaveLength(2)
   })
+
+  const streamsRequests = (fetchMock: ReturnType<typeof mockFetch>) => fetchMock.mock.calls.filter(([url]) => url === '/api/streams')
+
+  it('asks for the streams once, for the Streams window and the Streams page together', async () => {
+    const fetchMock = mockFetch({ 'GET /api/streams': { body: { source: 'live', streams: [CPU, PUMP_STATE] } } })
+    render(<App />)
+    await within(screen.getByRole('region', { name: 'Streams' })).findByRole('cell', { name: 'CPU usage' })
+    expect(streamsRequests(fetchMock)).toHaveLength(1)
+    await userEvent.click(screen.getByRole('tab', { name: 'Streams' }))
+    // the page already has the list: it shares the window's poll instead of asking again
+    expect(within(screen.getByRole('tabpanel', { name: 'Streams' })).getByRole('cell', { name: 'CPU usage' })).toBeInTheDocument()
+    expect(streamsRequests(fetchMock)).toHaveLength(1)
+  })
+
+  it("keeps the Streams page's picks apart from the Streams window's, so they ask nothing of the query results", async () => {
+    const fetchMock = mockFetch({ 'GET /api/streams': { body: { source: 'live', streams: [CPU, PUMP_STATE] } } })
+    render(<App />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'Streams' }))
+    const page = screen.getByRole('tabpanel', { name: 'Streams' })
+    await user.click((await within(page).findByRole('cell', { name: 'CPU usage' })).closest('tr')!)
+    expect(within(page).getAllByRole('row', { selected: true })).toHaveLength(1)
+    expect(requestBodies(fetchMock, 'POST /api/query/streams')).toEqual([])
+    await user.click(screen.getByRole('tab', { name: 'Acquirium GUI' }))
+    expect(within(screen.getByRole('region', { name: 'Streams' })).queryAllByRole('row', { selected: true })).toHaveLength(0)
+  })
 })

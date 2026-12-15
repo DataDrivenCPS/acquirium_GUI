@@ -1,0 +1,182 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import type { Stream } from '../../../src/api/types'
+import StreamsView from '../../../src/components/streams/StreamsView'
+import { CPU, PUMP_STATE } from '../../support/fixtures'
+import { mockFetch } from '../../support/mockFetch'
+
+// CPU: DimensionlessRatio, PERCENT, a number, no source, a raw channel that sits nowhere.
+// PUMP_STATE: no kind, no unit, text, from SCADA, on a pump that has no process.
+const FLOW: Stream = { ...CPU, point: 'plant:flow', label: 'Feed flow', quantity_kind: 'quantitykind:VolumeFlowRate', unit: 'unit:M3-PER-HR', data_source: 'SCADA', latest_value: 42 }
+const LEVEL: Stream = { ...CPU, point: 'plant:level', label: 'Tank level', data_source: 'Lab', latest_time: null, latest_value: null }
+// A reactor that does two things, and a sensor on the pipe after the ozone generator
+const UV: Stream = { ...PUMP_STATE, point: 'plant:uv', label: 'UV current', host: 'plant:lpuv', host_label: 'LPUV reactor', host_type: 'watr:UltravioletLightUnit', processes: ['watr:Process-AdvancedOxidation', 'watr:Process-UVIrradiation'] }
+const TOC: Stream = { ...PUMP_STATE, point: 'plant:toc', label: 'TOC', host: 'plant:pipe', host_label: null, host_type: 's223:Connection', substance: 'watr:Constituent-OrganicCarbon', processes: ['watr:Process-Ozonation'] }
+
+// The Streams page: a Filters block (a search bar, and a group of toggle buttons per facet) beside the list of streams
+describe('StreamsView', () => {
+  // the streams arrive sorted by label, as the backend sends them; the page keeps that order
+  const open = async (streams: Stream[] = [CPU, FLOW, PUMP_STATE, LEVEL]) => {
+    mockFetch({ 'GET /api/streams': { body: { source: 'live', streams } } })
+    render(<StreamsView />)
+    await screen.findByText(`${streams.length} of ${streams.length} streams`)
+    return userEvent.setup()
+  }
+  const filters = () => within(screen.getByRole('region', { name: 'Filters' }))
+  const list = () => within(screen.getByRole('region', { name: 'Streams' }))
+  const toggle = (group: string, name: string) => within(filters().getByRole('group', { name: group })).getByRole('button', { name: new RegExp(`^${name} \\d+$`) })
+  const toggles = (group: string) => within(filters().getByRole('group', { name: group })).getAllByRole('button').map((button) => button.textContent)
+  const labels = () => list().getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0].textContent)
+  const rowOf = (label: string) => list().getByRole('cell', { name: label }).closest('tr')!
+  // the first cells of a stream's row: its label, its equipment and its processes
+  const place = (label: string) => within(rowOf(label)).getAllByRole('cell').slice(0, 3).map((cell) => cell.textContent)
+
+  it('has the Filters block before the Streams block, with a search bar and a group of toggle buttons per facet', async () => {
+    await open()
+    expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual(['Filters', 'Streams'])
+    expect(filters().getByRole('searchbox', { name: 'Search streams' })).toBeInTheDocument()
+    expect(filters().getAllByRole('group').map((group) => within(group).getByRole('heading').textContent)).toEqual(['Equipment type', 'Quantity kind', 'Unit', 'Latest value', 'Plant model', 'Source']) // no stream has a process or a substance, so those two are left out
+    expect(toggles('Unit')).toEqual(['M3-PER-HR 1', 'PERCENT 2', 'None 1']) // by name, None last, each with its count
+    expect(toggles('Latest value')).toEqual(['No reading 1', 'Number 2', 'Text 1'])
+    for (const button of filters().getAllByRole('button', { name: /\d$/ })) expect(button).toHaveAttribute('aria-pressed', 'false')
+    expect(list().queryByRole('searchbox')).not.toBeInTheDocument() // the search bar is the Filters block's
+    expect(labels()).toEqual(['CPU usage', 'Feed flow', 'Pump state', 'Tank level'])
+  })
+
+  it('lists each stream with its equipment and its processes, in place of its source and its property identifier', async () => {
+    await open([CPU, PUMP_STATE, TOC, UV])
+    expect(list().getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Label', 'Equipment', 'Process', 'Latest value', 'Unit', 'Latest reading (local time)', 'Quantity kind'])
+    expect(place('UV current')).toEqual(['UV current', 'LPUV reactor', 'AdvancedOxidation, UVIrradiation'])
+    expect(place('Pump state')).toEqual(['Pump state', 'Booster pump', '—']) // a pump that is part of no process
+    expect(place('TOC')).toEqual(['TOC', 'pipe', 'Ozonation']) // equipment with no label of its own goes by its name
+    expect(place('CPU usage')).toEqual(['CPU usage', '—', '—']) // a raw channel sits nowhere
+  })
+
+  it('shows the identifier behind a name on hover: the stream on its label, the equipment, and the processes', async () => {
+    await open([CPU, UV])
+    expect(list().getByTitle('plant:uv')).toHaveTextContent('UV current')
+    expect(list().getByTitle('plant:lpuv')).toHaveTextContent('LPUV reactor')
+    expect(list().getByTitle('watr:Process-AdvancedOxidation, watr:Process-UVIrradiation')).toHaveTextContent('AdvancedOxidation, UVIrradiation')
+    expect(list().queryByText('plant:uv')).not.toBeInTheDocument() // the identifier is not a column here
+  })
+
+  it('narrows the list with the search bar', async () => {
+    const user = await open()
+    await user.type(filters().getByRole('searchbox', { name: 'Search streams' }), 'scada flow')
+    expect(list().getByText('1 of 4 streams')).toBeInTheDocument()
+    expect(labels()).toEqual(['Feed flow'])
+  })
+
+  it('narrows the list to a picked value, and widens it with a second value of the same facet', async () => {
+    const user = await open()
+    await user.click(toggle('Unit', 'PERCENT'))
+    expect(toggle('Unit', 'PERCENT')).toHaveAttribute('aria-pressed', 'true')
+    expect(list().getByText('2 of 4 streams')).toBeInTheDocument()
+    expect(labels()).toEqual(['CPU usage', 'Tank level'])
+    await user.click(toggle('Unit', 'M3-PER-HR'))
+    expect(labels()).toEqual(['CPU usage', 'Feed flow', 'Tank level'])
+  })
+
+  it('narrows further with a pick in a second facet, and with the search on top', async () => {
+    const user = await open()
+    await user.click(toggle('Source', 'SCADA'))
+    await user.click(toggle('Latest value', 'Number'))
+    expect(labels()).toEqual(['Feed flow'])
+    await user.click(toggle('Latest value', 'Text'))
+    expect(labels()).toEqual(['Feed flow', 'Pump state'])
+    await user.type(filters().getByRole('searchbox', { name: 'Search streams' }), 'pump')
+    expect(labels()).toEqual(['Pump state'])
+  })
+
+  it('counts on each button the streams it would show, given the search and the other facets, and disables one that would show none', async () => {
+    const user = await open()
+    await user.click(toggle('Source', 'Lab'))
+    expect(toggles('Unit')).toEqual(['M3-PER-HR 0', 'PERCENT 1', 'None 0'])
+    expect(toggle('Unit', 'M3-PER-HR')).toBeDisabled()
+    expect(toggle('Unit', 'PERCENT')).toBeEnabled()
+    expect(toggles('Source')).toEqual(['Lab 1', 'SCADA 2', 'None 1']) // its own pick does not narrow its own counts
+    await user.type(filters().getByRole('searchbox', { name: 'Search streams' }), 'flow')
+    expect(toggles('Source')).toEqual(['Lab 0', 'SCADA 1', 'None 0'])
+    expect(toggle('Source', 'Lab')).toBeEnabled() // a picked button stays usable, so it can be un-picked
+  })
+
+  it('narrows by where a stream sits: its process, the type of its equipment, and whether the plant model describes it', async () => {
+    const user = await open([CPU, PUMP_STATE, TOC, UV])
+    expect(toggles('Process')).toEqual(['AdvancedOxidation 1', 'Ozonation 1', 'UVIrradiation 1', 'None 2'])
+    expect(toggles('Equipment type')).toEqual(['Connection 1', 'Pump 1', 'UltravioletLightUnit 1', 'None 1'])
+    expect(toggles('Substance')).toEqual(['Constituent-OrganicCarbon 1', 'None 3'])
+    expect(toggles('Plant model')).toEqual(['Described 3', 'Not described 1'])
+    await user.click(toggle('Process', 'UVIrradiation'))
+    expect(labels()).toEqual(['UV current']) // the reactor does two things, and is found under either
+    await user.click(toggle('Process', 'Ozonation'))
+    expect(labels()).toEqual(['TOC', 'UV current'])
+    await user.click(toggle('Equipment type', 'Connection'))
+    expect(labels()).toEqual(['TOC'])
+    await user.click(filters().getByRole('button', { name: 'Clear filters' }))
+    await user.click(toggle('Plant model', 'Not described'))
+    expect(labels()).toEqual(['CPU usage'])
+  })
+
+  it('searches the equipment, the process and the substance too', async () => {
+    const user = await open([CPU, PUMP_STATE, TOC, UV])
+    const search = filters().getByRole('searchbox', { name: 'Search streams' })
+    await user.type(search, 'lpuv oxidation')
+    expect(labels()).toEqual(['UV current'])
+    await user.clear(search)
+    await user.type(search, 'organic')
+    expect(labels()).toEqual(['TOC'])
+  })
+
+  it('takes a pick off on a second click', async () => {
+    const user = await open()
+    await user.click(toggle('Unit', 'PERCENT'))
+    await user.click(toggle('Unit', 'PERCENT'))
+    expect(toggle('Unit', 'PERCENT')).toHaveAttribute('aria-pressed', 'false')
+    expect(list().getByText('4 of 4 streams')).toBeInTheDocument()
+  })
+
+  it('clears the search and every pick with Clear filters, which is disabled while there is nothing to clear', async () => {
+    const user = await open()
+    const clear = filters().getByRole('button', { name: 'Clear filters' })
+    expect(clear).toBeDisabled()
+    await user.type(filters().getByRole('searchbox', { name: 'Search streams' }), 'cpu')
+    await user.click(toggle('Unit', 'PERCENT'))
+    expect(labels()).toEqual(['CPU usage'])
+    await user.click(clear)
+    expect(filters().getByRole('searchbox', { name: 'Search streams' })).toHaveValue('')
+    expect(toggle('Unit', 'PERCENT')).toHaveAttribute('aria-pressed', 'false')
+    expect(list().getByText('4 of 4 streams')).toBeInTheDocument()
+    expect(clear).toBeDisabled()
+  })
+
+  it('says so when no stream passes the filters', async () => {
+    const user = await open()
+    await user.type(filters().getByRole('searchbox', { name: 'Search streams' }), 'nothing like this')
+    expect(list().getByText('No streams match the filters.')).toBeInTheDocument()
+  })
+
+  it('leaves out a facet in which every stream has the same value, since there is nothing to choose', async () => {
+    await open([CPU, { ...FLOW, data_source: null }])
+    expect(filters().queryByRole('group', { name: 'Source' })).not.toBeInTheDocument()
+    expect(filters().getByRole('group', { name: 'Unit' })).toBeInTheDocument()
+  })
+
+  it('shows the search bar and no facets while the backend has not answered', async () => {
+    mockFetch({}) // every request fails, like a backend that is still starting
+    render(<StreamsView />)
+    expect(await list().findByText('Waiting for the backend to start…')).toBeInTheDocument()
+    expect(filters().getByRole('searchbox', { name: 'Search streams' })).toBeInTheDocument()
+    expect(filters().queryByRole('group')).not.toBeInTheDocument()
+  })
+
+  it('keeps its own picked rows: a click picks a stream and Ctrl-click adds another', async () => {
+    const user = await open()
+    await user.click(rowOf('CPU usage'))
+    expect(rowOf('CPU usage')).toHaveAttribute('aria-selected', 'true')
+    expect(rowOf('Pump state')).toHaveAttribute('aria-selected', 'false')
+    await user.keyboard('{Control>}')
+    await user.click(rowOf('Pump state'))
+    expect(list().getAllByRole('row', { selected: true })).toHaveLength(2)
+  })
+})

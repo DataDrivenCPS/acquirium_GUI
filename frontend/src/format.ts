@@ -23,6 +23,12 @@ export function localName(term: string | null): string {
   return term.slice(Math.max(term.lastIndexOf(':'), term.lastIndexOf('/'), term.lastIndexOf('#')) + 1)
 }
 
+// A process for display: every process is named 'Process-...', which the heading over it already says, so
+// 'watr:Process-Ozonation' reads 'Ozonation'
+export function processName(process: string): string {
+  return localName(process).replace(/^Process-/, '')
+}
+
 // A unit for display: like localName, but the dimensionless unit reads 'unitless'
 export function unitName(unit: string | null): string {
   const name = localName(unit)

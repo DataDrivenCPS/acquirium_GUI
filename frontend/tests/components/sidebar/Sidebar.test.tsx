@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import App from '../../../src/App'
 import { mockFetch } from '../../support/mockFetch'
 
-// The three-line button in the top-left corner shows and hides a sidebar with two tabs: the operator windows
-// (Acquirium GUI) and the Documentation
+// The three-line button in the top-left corner shows and hides a sidebar with three tabs: the operator windows
+// (Acquirium GUI), the Streams page and the Documentation
 describe('Sidebar', () => {
   const open = () => {
     mockFetch({})
@@ -29,9 +29,9 @@ describe('Sidebar', () => {
     expect(menu()).toBeVisible()
   })
 
-  it('has the tabs Acquirium GUI and Documentation, with the GUI selected first', () => {
+  it('has the tabs Acquirium GUI, Streams and Documentation, with the GUI selected first', () => {
     open()
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Acquirium GUI', 'Documentation'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Acquirium GUI', 'Streams', 'Documentation'])
     expect(screen.getByRole('tab', { name: 'Acquirium GUI' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('region', { name: 'Streams' })).toBeVisible()
   })
@@ -55,5 +55,20 @@ describe('Sidebar', () => {
     await user.click(screen.getByRole('tab', { name: 'Acquirium GUI' }))
     expect(screen.getByRole('region', { name: 'Streams' })).toBeVisible()
     expect(screen.queryByRole('region', { name: 'Documentation' })).not.toBeInTheDocument()
+  })
+
+  it('shows the Streams page when its tab is chosen, in place of the windows and the documentation', async () => {
+    const user = open()
+    await user.click(screen.getByRole('tab', { name: 'Streams' }))
+    expect(screen.getByRole('tab', { name: 'Streams' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('heading', { level: 1, name: 'Streams' })).toBeInTheDocument()
+    const page = screen.getByRole('tabpanel', { name: 'Streams' }) // the page is its tab's panel
+    expect(page).toBeVisible()
+    expect(page).toContainElement(screen.getByRole('region', { name: 'Streams' })) // the page's own Streams block; the GUI page's is hidden
+    expect(screen.queryByRole('region', { name: 'Query builder' })).not.toBeInTheDocument() // hidden panels leave the accessibility tree
+    expect(screen.queryByRole('region', { name: 'Documentation' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Acquirium GUI' }))
+    expect(screen.getByRole('region', { name: 'Query builder' })).toBeVisible()
+    expect(screen.queryByRole('tabpanel', { name: 'Streams' })).not.toBeInTheDocument()
   })
 })

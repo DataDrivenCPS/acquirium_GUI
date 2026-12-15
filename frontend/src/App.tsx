@@ -6,6 +6,7 @@ import SettingsPanel from './components/settings/SettingsPanel'
 import MenuButton from './components/sidebar/MenuButton'
 import Sidebar, { VIEWS, type ViewId } from './components/sidebar/Sidebar'
 import StatusPanel from './components/status/StatusPanel'
+import StreamsView from './components/streams/StreamsView'
 import StreamsWindow from './components/streams/StreamsWindow'
 import './App.css'
 
@@ -42,6 +43,9 @@ function App() {
               <QueryWorkspace streams={selectedStreams} />
               <DriversWindow />
             </div>
+          </div>
+          <div role="tabpanel" id="panel-streams" aria-labelledby="tab-streams" hidden={view !== 'streams'}>
+            <StreamsView />
           </div>
           <div role="tabpanel" id="panel-docs" aria-labelledby="tab-docs" hidden={view !== 'docs'}>
             <DocumentationView />

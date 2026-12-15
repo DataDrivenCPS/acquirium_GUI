@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatTime, formatValue, localName, NONE, unitName } from '../src/format'
+import { formatTime, formatValue, localName, NONE, processName, unitName } from '../src/format'
 
 describe('formatValue', () => {
   it('shows numbers with separators and at most 3 decimals', () => {
@@ -39,6 +39,17 @@ describe('localName', () => {
   it('leaves a name with no namespace alone and shows a dash for none', () => {
     expect(localName('Pressure')).toBe('Pressure')
     expect(localName(null)).toBe(NONE)
+  })
+})
+
+describe('processName', () => {
+  it("drops the namespace and the 'Process-' that every process starts with", () => {
+    expect(processName('watr:Process-Ozonation')).toBe('Ozonation')
+    expect(processName('http://example.org/watr#Process-UVIrradiation')).toBe('UVIrradiation')
+  })
+
+  it('leaves any other name as localName would', () => {
+    expect(processName('plant:Mixing')).toBe('Mixing')
   })
 })
 

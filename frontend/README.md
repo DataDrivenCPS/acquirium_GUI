@@ -50,8 +50,9 @@ Windows notes:
 
 ```
 src/
-  App.tsx, App.css      header (menu button, title, Status and Settings buttons) over the sidebar and two tab panels:
-                        the operator grid (Streams | Graph, Query builder | Python, Query results, Drivers) and the docs
+  App.tsx, App.css      header (menu button, title, Status and Settings buttons) over the sidebar and three tab panels:
+                        the operator grid (Streams | Graph, Query builder | Python, Query results, Drivers), the
+                        Streams page and the docs
   api/types.ts          shapes of the backend's JSON; keep in sync with backend/acquirium_gui/server.py
   api/http.ts           postJson / putJson: send JSON, throw ApiError with a readable message (and candidates)
   format.ts             formatValue, formatTime, localName, unitName
@@ -60,7 +61,12 @@ src/
                         useDebouncedPost (POST once edits pause for 300 ms)
   components/
     layout/             Window (titled, collapsible panel; flags sample data), DataTable, PolledBody, CollapseToggle
-    streams/            Streams window and its filter; clicking rows picks streams (the picks live in App)
+    streams/            Streams window and its filter; clicking rows picks streams (the picks live in App).
+                        StreamsView is the Streams page: StreamFilters (a search bar and a group of toggle
+                        buttons per facet; facets.ts lists the facets and counts their buttons; a facet reads one field of
+                        the backend's stream, such as its process or the type of its equipment) beside the same
+                        table (StreamsTable), with picks of its own. columns.tsx lists each table's columns: the
+                        page shows a stream's equipment and processes where the window shows its source and identifier
     query/              QueryWorkspace owns the steps and runs them -> Query builder (StepEditor, steps.ts),
                         Query results (display.ts, options.ts, ResultOptionsPanel, ExportButtons), Python window
     graph/              Graph window: the graph of the last Run, drawn by GraphCanvas (React Flow, dagre layout)
@@ -80,6 +86,8 @@ tests/                  mirrors src/; tests/support/ holds setup.ts, mockFetch.t
 - Every panel is a `Window`: pass `title`, `area` (its cell in `.operator-grid`) and `source`, so sample data is
   flagged the same way everywhere. A new window also needs a cell in `grid-template-areas` in `App.css`, and its
   place in `App.tsx` must match its place on screen (that is the Tab key order; `tests/App.test.tsx` checks it).
+- A page is a sidebar tab: add it to `VIEWS` in `sidebar/Sidebar.tsx` and give it a `tabpanel` in `App.tsx`. A panel
+  whose tab is not selected is hidden, not removed, so its components are on the page from the start.
 - The backend decides whether data is live or sample (`source: 'live' | 'sample'`); the frontend only shows it.
 - A panel that folds up hides its contents (`hidden`) instead of removing them, so typed text and polling survive.
 - To add a status check: a backend route and test, its type in `api/types.ts`, a `describe*` function in

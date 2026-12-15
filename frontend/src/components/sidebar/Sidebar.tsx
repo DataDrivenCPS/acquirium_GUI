@@ -3,6 +3,7 @@ import './Sidebar.css'
 // The pages of the app, one tab each in the sidebar
 export const VIEWS = [
   { id: 'gui', label: 'Acquirium GUI' },
+  { id: 'streams', label: 'Streams' },
   { id: 'docs', label: 'Documentation' },
 ] as const
 export type ViewId = (typeof VIEWS)[number]['id']
@@ -14,8 +15,9 @@ type SidebarProps = {
   onSelect: (view: ViewId) => void
 }
 
-// The menu that the three-line button in the page's top-left corner shows and hides. Its two tabs switch between
-// the operator windows and the documentation. The tab panels are in App.tsx; each tab says which one it controls.
+// The menu that the three-line button in the page's top-left corner shows and hides. Its tabs switch between the
+// operator windows, the Streams page and the documentation. The tab panels are in App.tsx; each tab says which
+// one it controls.
 // Hidden, not removed, like the windows' contents, so nothing is lost when it closes.
 function Sidebar({ id, open, view, onSelect }: SidebarProps) {
   return (

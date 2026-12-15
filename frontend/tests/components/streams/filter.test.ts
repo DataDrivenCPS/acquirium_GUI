@@ -15,6 +15,16 @@ describe('matchesFilter', () => {
     expect(matchesFilter(PUMP_STATE, 'plant:')).toBe(true) // point
   })
 
+  it('matches where the stream sits and what it measures', () => {
+    const toc = { ...PUMP_STATE, substance: 'watr:Constituent-OrganicCarbon', processes: ['watr:Process-Ozonation'] }
+    expect(matchesFilter(PUMP_STATE, 'booster')).toBe(true) // host label
+    expect(matchesFilter(PUMP_STATE, 'plant:booster')).toBe(true) // host
+    expect(matchesFilter(PUMP_STATE, 'watr:pump')).toBe(true) // host type
+    expect(matchesFilter(toc, 'ozonation')).toBe(true) // process
+    expect(matchesFilter(toc, 'organic')).toBe(true) // substance
+    expect(matchesFilter(PUMP_STATE, 'ozonation')).toBe(false)
+  })
+
   it('requires every word to match', () => {
     expect(matchesFilter(CPU, 'cpu percent')).toBe(true)
     expect(matchesFilter(CPU, 'cpu scada')).toBe(false)
