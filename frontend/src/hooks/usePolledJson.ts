@@ -84,12 +84,15 @@ function startPoll(url: string): Poll {
 
 // Fetches JSON from url right away and then again and again (see wait), so the page shows new data and notices
 // when the backend comes up or goes down. T is the shape of the JSON (see api/types.ts).
-export function usePolledJson<T>(url: string): PollResult<T> {
+// A null url asks nothing, and the result stays 'checking': for a request that is only needed some of the time
+// (a hook must be called on every render, so the component cannot just leave the call out).
+export function usePolledJson<T>(url: string | null): PollResult<T> {
   // Joins the url's poll, starting it for the first component, and returns how to leave it; the poll stops when
   // its last component has left. useCallback keeps this function the same between renders, so React only
   // leaves and joins again when the url changes.
   const join = useCallback(
     (tell: () => void) => {
+      if (url === null) return () => {} // nothing to join, so nothing to leave
       const poll = polls.get(url) ?? startPoll(url)
       poll.listeners.add(tell)
       return () => {
@@ -103,5 +106,5 @@ export function usePolledJson<T>(url: string): PollResult<T> {
   )
   // useSyncExternalStore reads a value kept outside React (the poll's result) and renders the component again
   // whenever the poll tells it the value has changed
-  return useSyncExternalStore(join, () => (polls.get(url)?.result ?? CHECKING) as PollResult<T>)
+  return useSyncExternalStore(join, () => ((url === null ? undefined : polls.get(url)?.result) ?? CHECKING) as PollResult<T>)
 }

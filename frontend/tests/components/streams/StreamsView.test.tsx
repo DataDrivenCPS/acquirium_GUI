@@ -183,6 +183,27 @@ describe('StreamsView', () => {
     expect(within(filters().getByRole('group', { name: 'Saved' })).getAllByRole('button').map((button) => button.textContent)).toEqual(['Flow and percent', '×'])
   })
 
+  it('lists the streams while their newest values are still being read, with an ellipsis for each, then fills the values in', async () => {
+    let answer: (reply: { body: unknown }) => void = () => {}
+    mockFetch({
+      'GET /api/streams': () => new Promise((resolve) => (answer = resolve)), // answers when the test says so
+      'GET /api/streams?readings=false': { body: { source: 'live', streams: [CPU, FLOW, PUMP_STATE].map((stream) => ({ ...stream, latest_time: null, latest_value: null })) } },
+    })
+    render(<StreamsView />)
+    expect(await list().findByText('Reading the newest values…')).toBeInTheDocument()
+    expect(labels()).toEqual(['CPU usage', 'Feed flow', 'Pump state'])
+    // the Latest value cell and the Latest reading cell of a stream's row
+    const reading = (label: string) => [3, 6].map((cell) => within(rowOf(label)).getAllByRole('cell')[cell].textContent)
+    expect(reading('CPU usage')).toEqual(['…', '…']) // not the dash, which says a stream has no reading
+    expect(toggles('Unit')).toEqual(['M3-PER-HR 1', 'PERCENT 1', 'None 1']) // the other facets work already
+    expect(filters().queryByRole('group', { name: 'Latest value' })).not.toBeInTheDocument() // nothing to choose from yet
+    answer({ body: { source: 'live', streams: [CPU, FLOW, PUMP_STATE] } })
+    expect(await list().findByRole('cell', { name: '15.5' })).toBeInTheDocument()
+    expect(list().queryByText('Reading the newest values…')).not.toBeInTheDocument()
+    expect(reading('Pump state')[0]).toBe('running')
+    expect(toggles('Latest value')).toEqual(['Number 2', 'Text 1'])
+  })
+
   it('narrows the list with the search bar', async () => {
     const user = await open()
     await user.type(filters().getByRole('searchbox', { name: 'Search streams' }), 'scada flow')

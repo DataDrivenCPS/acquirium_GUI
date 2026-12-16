@@ -189,6 +189,17 @@ def test_live_streams_empty():
     assert len(acq.queries) == 1
     assert all(name != "dataframe" for name, _ in acq.queries[0].calls)
 
+# Asserts that the list can be read without the newest readings, the part that takes Acquirium longest: none are
+# fetched, every stream has no reading, and the rest of each stream is as in the full list
+@pytest.mark.fast
+def test_live_streams_without_readings_fetches_none():
+    acq = FakeAcquirium(METADATA, LATEST)
+    quick = by_point(live_streams(acq, readings=False))
+    full = by_point(live_streams(FakeAcquirium(METADATA, LATEST)))
+    assert all(name != "dataframe" for query in acq.queries for name, _ in query.calls)
+    assert quick == {point: {**stream, "latest_time": None, "latest_value": None} for point, stream in full.items()}
+    assert full["ns1:cpu_percent"]["latest_value"] == 15.5  # the full list does have readings
+
 # Asserts that a stream is filed under one host: the equipment rather than its connection point, with the WaTr
 # class rather than the S223 class the same equipment also has
 @pytest.mark.fast

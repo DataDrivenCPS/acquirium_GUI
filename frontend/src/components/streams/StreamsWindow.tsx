@@ -1,21 +1,21 @@
 import { useState } from 'react'
-import type { StreamsResponse } from '../../api/types'
-import { usePolledJson } from '../../hooks/usePolledJson'
 import PolledBody from '../layout/PolledBody'
 import Window from '../layout/Window'
-import { WINDOW_COLUMNS } from './columns'
+import { windowColumns } from './columns'
 import { matchesFilter } from './filter'
 import StreamsTable from './StreamsTable'
+import { useStreams } from './useStreams'
 
 type StreamsWindowProps = {
   selected: string[] // the points of the streams picked so far
   onSelect: (points: string[]) => void
 }
 
-// Every stream Acquirium records, with its newest reading, refreshed every few seconds. Clicking a stream picks
-// it (a bar marks its row) so the query results show it; Ctrl-click (Cmd-click) picks several.
+// Every stream Acquirium records, with its newest reading, refreshed at the Refresh Rate setting. The list shows
+// before the readings are in (see useStreams). Clicking a stream picks it (a bar marks its row) so the query
+// results show it; Ctrl-click (Cmd-click) picks several.
 function StreamsWindow({ selected, onSelect }: StreamsWindowProps) {
-  const result = usePolledJson<StreamsResponse>('/api/streams')
+  const { result, valuesPending } = useStreams()
   const [filter, setFilter] = useState('') // what's typed in the filter box
 
   return (
@@ -34,9 +34,10 @@ function StreamsWindow({ selected, onSelect }: StreamsWindowProps) {
                   onChange={(event) => setFilter(event.target.value)}
                 />
                 <span>{shown.length} of {streams.length} streams</span>
+                {valuesPending && <span className="muted">Reading the newest values…</span>}
               </div>
               <StreamsTable
-                columns={WINDOW_COLUMNS}
+                columns={windowColumns(valuesPending)}
                 streams={shown}
                 selected={selected}
                 onSelect={onSelect}

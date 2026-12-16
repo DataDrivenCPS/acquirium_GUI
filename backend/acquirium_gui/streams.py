@@ -16,22 +16,26 @@ RAW = "is_disconnected"
 # The class every stream has in Acquirium; unlike the class of its property, it does not say what kind of signal it is
 VIRTUAL_POINT = "VirtualPoint"
 
-def live_streams(acq: Any) -> list[dict]:
+def live_streams(acq: Any, readings: bool = True) -> list[dict]:
     """Every registered stream with its attributes, its place in the plant and its newest reading, sorted by label.
-    [] when there are none."""
+    [] when there are none. With readings=False no reading is fetched and every stream has none: finding the newest
+    reading of every stream takes Acquirium far longer than everything else here (seconds on a large plant), so
+    the page asks for the list this way first and shows it while the readings are on their way."""
     query = acq.query().measurement(alias=POINT).include(*STREAM_ATTRIBUTES, RAW)
     table = query.metadata()
     if table.is_empty():
         return []
 
-    # limit=1 + order="desc" fetches only the newest row of each stream; cast_value="float" puts numeric
-    # readings in value_numeric (dataframe() defaults to "str", which leaves them uncast)
-    newest = query.dataframe(shape="narrow", limit=1, order="desc", cast_value="float")
-    readings = {row["property_id"]: row for row in newest.to_dicts()}
+    newest = {}  # the newest reading of each stream, by point
+    if readings:
+        # limit=1 + order="desc" fetches only the newest row of each stream; cast_value="float" puts numeric
+        # readings in value_numeric (dataframe() defaults to "str", which leaves them uncast)
+        frame = query.dataframe(shape="narrow", limit=1, order="desc", cast_value="float")
+        newest = {row["property_id"]: row for row in frame.to_dicts()}
     places = _places(acq)
     property_types = _property_types(acq)
 
-    streams = [_stream(row, readings.get(row[POINT]), places.get(row[POINT], NOWHERE),
+    streams = [_stream(row, newest.get(row[POINT]), places.get(row[POINT], NOWHERE),
                        property_types.get(row[POINT]))
                for row in table.to_dicts()]
     return sorted(streams, key=lambda s: (s["label"] or s["point"]).lower())

@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import type { Stream, StreamsResponse } from '../../api/types'
-import { usePolledJson } from '../../hooks/usePolledJson'
+import type { Stream } from '../../api/types'
 import PolledBody from '../layout/PolledBody'
 import Window from '../layout/Window'
 import { pageColumns } from './columns'
@@ -11,16 +10,18 @@ import { alongTheFlow, type Order } from './order'
 import { type Filters, loadSaved, type SavedFilters, storeSaved, withoutSaved, withSaved } from './savedFilters'
 import StreamFilters from './StreamFilters'
 import StreamsTable from './StreamsTable'
+import { useStreams } from './useStreams'
 import './StreamsView.css'
 
 // The Streams page (the page's heading is the tab's name, in App.tsx): a column of filters beside the list of
 // every stream, each with the equipment it is on and its processes. The search bar and the facets narrow the list
 // together: a stream is listed when it has every searched word and, in each facet with picked buttons, one of the
 // picked values.
-// The list is the same poll of the backend the GUI page's Streams window uses (usePolledJson shares it), but the
-// filters and the picked rows here are this page's own: picking a stream does not touch the GUI page's query results.
+// The list is the same one the GUI page's Streams window uses (useStreams, which shares the requests and lists the
+// streams before their newest values are in), but the filters and the picked rows here are this page's own:
+// picking a stream does not touch the GUI page's query results.
 function StreamsView() {
-  const result = usePolledJson<StreamsResponse>('/api/streams')
+  const { result, valuesPending } = useStreams()
   const [selected, setSelected] = useState<string[]>([]) // points of the rows picked on this page
   const [search, setSearch] = useState('') // what is typed in the search bar
   const [picks, setPicks] = useState<Picks>({}) // the toggle buttons that are on, by facet
@@ -95,6 +96,7 @@ function StreamsView() {
             <>
               <div className="window-toolbar">
                 <span>{shown.length} of {streams.length} streams</span>
+                {valuesPending && <span className="muted">Reading the newest values…</span>}
                 {/* a label around its control names it, so no id is needed to tie the two together */}
                 <label className="stream-order">
                   Order
@@ -105,7 +107,7 @@ function StreamsView() {
                 </label>
               </div>
               <StreamsTable
-                columns={pageColumns(showMeasure)}
+                columns={pageColumns(showMeasure, valuesPending)}
                 streams={listed}
                 selected={selected}
                 onSelect={setSelected}

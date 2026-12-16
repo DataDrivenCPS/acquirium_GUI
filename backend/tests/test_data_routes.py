@@ -30,14 +30,23 @@ def api(monkeypatch):
 # Asserts that live streams are returned and flagged live
 @pytest.mark.fast
 def test_streams_live(api, monkeypatch):
-    monkeypatch.setattr(server, "live_streams", lambda acq: [STREAM] if acq is server.acq else [])
+    monkeypatch.setattr(server, "live_streams", lambda acq, readings: [STREAM] if acq is server.acq else [])
     assert api.get("/streams").json() == {"source": "live", "streams": [STREAM]}
 
 # Asserts that sample streams, flagged sample, stand in when Acquirium has none
 @pytest.mark.fast
 def test_streams_sample(api, monkeypatch):
-    monkeypatch.setattr(server, "live_streams", lambda acq: [])
+    monkeypatch.setattr(server, "live_streams", lambda acq, readings: [])
     assert api.get("/streams").json() == {"source": "sample", "streams": SAMPLE_STREAMS}
+
+# Asserts that the newest readings are read unless ?readings=false asks for the list without them
+@pytest.mark.fast
+@pytest.mark.parametrize("url, expected", [("/streams", True), ("/streams?readings=true", True), ("/streams?readings=false", False)])
+def test_streams_reads_the_newest_readings_unless_asked_not_to(api, monkeypatch, url, expected):
+    asked = []
+    monkeypatch.setattr(server, "live_streams", lambda acq, readings: asked.append(readings) or [STREAM])
+    assert api.get(url).json() == {"source": "live", "streams": [STREAM]}
+    assert asked == [expected]
 
 # ---------- /drivers ----------
 

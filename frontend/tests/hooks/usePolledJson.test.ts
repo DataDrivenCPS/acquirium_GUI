@@ -168,4 +168,27 @@ describe('usePolledJson', () => {
     await advance(10000)
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
+  // a hook's arguments can change between renders: rerender() renders the same hook again with new ones
+  const withUrl = (url: string | null) => renderHook((props: { url: string | null }) => usePolledJson<{ n: number }>(props.url), { initialProps: { url } })
+
+  it('asks nothing while it has no url, and starts when it gets one', async () => {
+    const fetchMock = mockFetch({ 'GET /api/x': { body: { n: 1 } } })
+    const { result, rerender } = withUrl(null)
+    await advance(10000)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(result.current).toEqual({ state: 'checking' })
+    rerender({ url: '/api/x' })
+    await advance(0)
+    expect(result.current).toEqual({ state: 'ok', data: { n: 1 } })
+  })
+
+  it('stops polling when its url is taken away', async () => {
+    const fetchMock = mockFetch({ 'GET /api/x': { body: { n: 1 } } })
+    const { result, rerender } = withUrl('/api/x')
+    await advance(0)
+    rerender({ url: null })
+    await advance(10000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(result.current).toEqual({ state: 'checking' })
+  })
 })

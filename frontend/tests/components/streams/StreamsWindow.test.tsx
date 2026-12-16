@@ -54,6 +54,17 @@ describe('StreamsWindow', () => {
     expect(screen.getByText('No streams match the filter.')).toBeInTheDocument()
   })
 
+  it('lists the streams while their newest values are still being read, and says so', async () => {
+    mockFetch({
+      'GET /api/streams': () => new Promise(() => {}), // never answers
+      'GET /api/streams?readings=false': { body: { source: 'live', streams: [{ ...CPU, latest_time: null, latest_value: null }] } },
+    })
+    render(<StreamsWindow selected={[]} onSelect={() => {}} />)
+    expect(await within(streamsWindow()).findByText('Reading the newest values…')).toBeInTheDocument()
+    const cells = within(screen.getByRole('cell', { name: 'CPU usage' }).closest('tr')!).getAllByRole('cell')
+    expect([cells[1].textContent, cells[3].textContent]).toEqual(['…', '…']) // its value and the time of its reading
+  })
+
   it('says it is waiting while the backend has not answered yet', async () => {
     mockFetch({}) // every request fails, like a backend that is still starting
     render(<StreamsWindow selected={[]} onSelect={() => {}} />)

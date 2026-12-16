@@ -14,16 +14,23 @@ const UNIT: Column<Stream> = { header: 'Unit', cell: (s) => <abbr title={s.unit 
 const TIME: Column<Stream> = { header: 'Latest reading (local time)', cell: (s) => formatTime(s.latest_time) }
 const KIND: Column<Stream> = { header: 'Quantity kind', cell: (s) => <abbr title={s.quantity_kind ?? undefined}>{localName(s.quantity_kind)}</abbr> }
 
+// While the newest readings are still being read (valuesPending, see useStreams), a column of the reading shows
+// an ellipsis in every row: the dash it would show otherwise says that a stream has no reading
+const PENDING = <span title="Still being read">…</span>
+const reading = (column: Column<Stream>, valuesPending: boolean): Column<Stream> => (valuesPending ? { ...column, cell: () => PENDING } : column)
+
 // The Streams window of the GUI page: after the reading, where the data comes from and the stream's identifier
-export const WINDOW_COLUMNS: Column<Stream>[] = [
-  LABEL,
-  VALUE,
-  UNIT,
-  TIME,
-  KIND,
-  { header: 'Source', cell: (s) => s.data_source ?? NONE },
-  { header: 'Property', cell: (s) => <code>{s.point}</code> },
-]
+export function windowColumns(valuesPending: boolean): Column<Stream>[] {
+  return [
+    LABEL,
+    reading(VALUE, valuesPending),
+    UNIT,
+    reading(TIME, valuesPending),
+    KIND,
+    { header: 'Source', cell: (s) => s.data_source ?? NONE },
+    { header: 'Property', cell: (s) => <code>{s.point}</code> },
+  ]
+}
 
 // What a stream measures, as a button named after its Measures group (TOC, Pressure). `onShow` is told the stream
 // when the button is clicked. The button sits in a row that is itself clickable, so it keeps its click and its
@@ -56,7 +63,7 @@ function measures(onShow: (stream: Stream) => void): Column<Stream> {
 // The Streams page: before the reading, where the stream sits in the plant: the equipment it is on and the
 // processes that equipment is part of or comes after. A raw channel, which the plant model does not describe, has
 // neither. After the reading, what the stream measures (see measures above), where the GUI page shows the quantity kind.
-export function pageColumns(onShowMeasure: (stream: Stream) => void): Column<Stream>[] {
+export function pageColumns(onShowMeasure: (stream: Stream) => void, valuesPending: boolean): Column<Stream>[] {
   return [
     LABEL,
     // equipment with no label of its own goes by the name in its identifier
@@ -65,9 +72,9 @@ export function pageColumns(onShowMeasure: (stream: Stream) => void): Column<Str
       header: 'Process',
       cell: (s) => (s.processes.length === 0 ? NONE : <abbr title={s.processes.join(', ')}>{s.processes.map(processName).join(', ')}</abbr>),
     },
-    VALUE,
+    reading(VALUE, valuesPending),
     UNIT,
     measures(onShowMeasure),
-    TIME,
+    reading(TIME, valuesPending),
   ]
 }

@@ -150,10 +150,11 @@ def reset_settings():
         settings_store.use(settings_store.DEFAULTS)
     return settings_payload()
 
-# Lists every stream with its newest reading; sample streams while Acquirium has none
+# Lists every stream with its newest reading; sample streams while Acquirium has none. ?readings=false leaves the
+# readings out (every stream then has none) and answers much sooner: the page shows that list while it waits
 @app.get("/streams")
-def streams():
-    return live_or_sample("streams", live_streams(acq), SAMPLE_STREAMS)
+def streams(readings: bool = True):
+    return live_or_sample("streams", live_streams(acq, readings=readings), SAMPLE_STREAMS)
 
 # Lists the drivers Acquirium is running; sample drivers while it runs none
 @app.get("/drivers")

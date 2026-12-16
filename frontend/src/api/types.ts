@@ -56,7 +56,8 @@ export type Stream = {
   latest_value: number | string | null
 }
 
-// GET /api/streams
+// GET /api/streams; with ?readings=false the backend skips the newest readings (latest_time and latest_value are
+// null for every stream) and answers much sooner (see useStreams)
 export type StreamsResponse = { source: Source; streams: Stream[] }
 
 // One piece of equipment in the plant model

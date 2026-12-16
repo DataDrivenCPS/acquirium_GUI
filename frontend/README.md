@@ -57,7 +57,7 @@ src/
   api/http.ts           postJson / putJson: send JSON, throw ApiError with a readable message (and candidates)
   format.ts             formatValue, formatTime, localName, unitName
   hooks/                usePolledJson (GET, and again after each answer once the Refresh Rate setting has passed, 1 minute
-                        by default; components asking for the same URL share one poll),
+                        by default; components asking for the same URL share one poll; a null URL asks nothing),
                         useDebouncedPost (POST once edits pause for 300 ms)
   components/
     layout/             Window (titled, collapsible panel; flags sample data), DataTable, PolledBody, CollapseToggle
@@ -69,7 +69,9 @@ src/
                         page shows a stream's equipment, processes and Measures group where the window shows its
                         source, identifier and quantity kind. measures.ts names the groups (TOC, pH); order.ts sorts
                         the streams along the flow, by the position the backend counts (flow.py there);
-                        savedFilters.ts keeps named filters in the browser (localStorage)
+                        savedFilters.ts keeps named filters in the browser (localStorage). useStreams.ts gets the
+                        list for both: at once without the newest values (/api/streams?readings=false), then with
+                        them once the backend has read them, which takes many seconds on a large plant
     query/              QueryWorkspace owns the steps and runs them -> Query builder (StepEditor, steps.ts),
                         Query results (display.ts, options.ts, ResultOptionsPanel, ExportButtons), Python window
     graph/              Graph window: the graph of the last Run, drawn by GraphCanvas (React Flow, dagre layout)
