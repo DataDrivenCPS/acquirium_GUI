@@ -29,7 +29,7 @@ We work test-first: write a failing test, make it pass without breaking others, 
 | File | Covers |
 | --- | --- |
 | `conftest.py` | `watertap_config` and `watertap_server` fixtures; resets settings before each test |
-| `test_<module>.py` | one module each: `config`, `drivers`, `graph`, `sample_data`, `settings`, `streams`, and the helpers `acq_repo` and `config_stubs` |
+| `test_<module>.py` | one module each: `config`, `drivers`, `flow`, `graph`, `sample_data`, `series`, `settings`, `streams`, and the helpers `acq_repo` and `config_stubs` |
 | `acq_repo.py`, `config_stubs.py`, `fakes.py` | WaterTAP helpers, TOML templates, stand-in Acquirium payloads |
 | `test_query_spec.py`, `test_resolve.py`, `test_result_options.py`, `test_streams_query.py` | the query builder, with fakes |
 | `test_data_routes.py`, `test_settings_routes.py`, `test_status.py` | the routes, with a fake Acquirium |

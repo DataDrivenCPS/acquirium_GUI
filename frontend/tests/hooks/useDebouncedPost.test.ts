@@ -18,7 +18,7 @@ describe('useDebouncedPost', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     expect(result.current).toEqual({ state: 'loading' })
     await advance(1)
-    expect(result.current).toEqual({ state: 'ok', data: { got: { a: 1 } } })
+    expect(result.current).toEqual({ state: 'ok', data: { got: { a: 1 } }, asked: '{"a":1}' })
   })
 
   it('sends only the last body when it changes quickly', async () => {
@@ -52,9 +52,10 @@ describe('useDebouncedPost', () => {
     })
     await advance(300)
     rerender({ body: { a: 2 } })
-    expect(result.current).toEqual({ state: 'ok', data: { got: { a: 1 } } })
+    // asked is the body the answer is for (as JSON text), which is how a caller can tell that this one is not for { a: 2 }
+    expect(result.current).toEqual({ state: 'ok', data: { got: { a: 1 } }, asked: '{"a":1}' })
     await advance(300)
-    expect(result.current).toEqual({ state: 'ok', data: { got: { a: 2 } } })
+    expect(result.current).toEqual({ state: 'ok', data: { got: { a: 2 } }, asked: '{"a":2}' })
   })
 
   it('sends nothing while the body is null, for callers with nothing to ask yet', async () => {

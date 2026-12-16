@@ -60,6 +60,34 @@ export type Stream = {
 // null for every stream) and answers much sooner (see useStreams)
 export type StreamsResponse = { source: Source; streams: Stream[] }
 
+// The ranges the plot of the Streams page offers by name: this far back from the newest reading
+export type SeriesRange = 'day' | 'week' | 'month' | 'year'
+
+// The text readings of one stream, as the backend summarizes them. names has the states the stream goes through
+// (the texts it reads, like OFF and ON) in alphabetical order, and spans has for each of them runs of buckets with
+// the share of their time the stream is in that state. A run is [first, last, share]: bucket numbers counted from
+// the start of the answer in steps of every_seconds, ends included, and a share from just above 0 to 1. A valve
+// that is ON for one minute of a 5-minute bucket has 0.2 of that bucket as ON and 0.8 as OFF.
+// newest is the state of the newest reading and until its time (ISO 8601). cut is null or, for a stream that
+// changes too often to read all of it, the time before which its states are not known.
+export type SeriesStates = { names: string[]; spans: [first: number, last: number, share: number][][]; newest: string; until: string; cut: string | null }
+
+// The history of one stream, as the backend summarizes it: the start of each bucket of time that has numbers
+// (ISO 8601, in order) and the mean of them; a bucket with no number is left out. states is about its text
+// readings, and null for a stream that has none in the stretch of time.
+export type Series = { point: string; times: string[]; values: number[]; states: SeriesStates | null }
+
+// POST /api/streams/series answers this for { points, range } or { points, start, end }: one line per stream, all
+// over the same stretch of time (start to end; for a named range, end is the newest reading any of them has), in
+// buckets of every_seconds, a size the backend picks so that there are about 300 of them
+export type SeriesResponse = {
+  start: string
+  end: string
+  every_seconds: number
+  aggregate: 'mean'
+  series: Series[]
+}
+
 // One piece of equipment in the plant model
 export type GraphNode = {
   id: string

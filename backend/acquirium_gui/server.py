@@ -3,10 +3,11 @@ import threading
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 import acquirium as acquirium_lib
 from acquirium_gui.config import load_config
 from acquirium_gui.drivers import live_drivers
@@ -14,6 +15,7 @@ import acquirium_gui.settings as settings_store
 from acquirium_gui.settings import SETTINGS_FILE, Settings
 from acquirium_gui.query_builder import QuerySpec, ResolveRequest, ResultOptions, query_attributes, resolve_text, run_query, run_streams, to_python
 from acquirium_gui.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
+from acquirium_gui.series import MAX_SERIES, RangeError, stream_series
 from acquirium_gui.streams import has_streams, live_streams
 from acquirium_gui.graph import matched_graph
 
@@ -155,6 +157,35 @@ def reset_settings():
 @app.get("/streams")
 def streams(readings: bool = True):
     return live_or_sample("streams", live_streams(acq, readings=readings), SAMPLE_STREAMS)
+
+# The streams to plot (their point identifiers) and the window of time: a named range counted back from their
+# newest reading (a key of series.RANGES; the last day when nothing is given), or a start and an end. The start
+# and the end must say their time zone (AwareDatetime), since "midnight" alone is a different moment in each one.
+class SeriesRequest(BaseModel):
+    points: list[str] = Field(min_length=1, max_length=MAX_SERIES)
+    range: Literal["day", "week", "month", "year"] | None = None
+    start: AwareDatetime | None = None
+    end: AwareDatetime | None = None
+
+    # runs once the fields above have passed their own checks
+    @model_validator(mode="after")
+    def one_window(self):
+        if (self.start is None) != (self.end is None):
+            raise ValueError("start and end go together")
+        if self.start is not None and self.range is not None:
+            raise ValueError("give a range, or a start and an end, not both")
+        return self
+
+# The history of the chosen streams for the plot of the Streams page: one mean value per bucket of time, over a
+# window that is the same for all of them (see series.py). A window that cannot be plotted is a 400 with the
+# reason, and an Acquirium too old to bucket readings is a 501.
+@app.post("/streams/series")
+def streams_series(request: SeriesRequest):
+    window = (request.start, request.end) if request.start is not None else None
+    try:
+        return stream_series(acq, request.points, request.range or "day", window)
+    except RangeError as error:
+        return rejected(error)
 
 # Lists the drivers Acquirium is running; sample drivers while it runs none
 @app.get("/drivers")

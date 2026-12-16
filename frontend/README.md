@@ -58,7 +58,9 @@ src/
   format.ts             formatValue, formatTime, localName, unitName
   hooks/                usePolledJson (GET, and again after each answer once the Refresh Rate setting has passed, 1 minute
                         by default; components asking for the same URL share one poll; a null URL asks nothing),
-                        useDebouncedPost (POST once edits pause for 300 ms)
+                        useDebouncedPost (POST once edits pause for 300 ms; the answer says which body it is for, so a
+                        caller can show an old answer as out of date), useWidth (an element's width in pixels, for
+                        drawings)
   components/
     layout/             Window (titled, collapsible panel; flags sample data), DataTable, PolledBody, CollapseToggle
     streams/            Streams window and its filter; clicking rows picks streams (the picks live in App).
@@ -72,6 +74,13 @@ src/
                         savedFilters.ts keeps named filters in the browser (localStorage). useStreams.ts gets the
                         list for both: at once without the newest values (/api/streams?readings=false), then with
                         them once the backend has read them, which takes many seconds on a large plant
+    plot/               Plot window of the Streams page: a small chart (SeriesChart) per picked stream, stacked, over
+                        one stretch of time (numbers as a line, text such as OFF/ON as a row of bars for each state, a bar solid where the stream is in the state for most of a bucket and pale where it is for less): a
+                        named range (Day to Year, back from the newest reading) or what the
+                        From and To boxes hold; a drag across a chart zooms into the stretch dragged over, Undo zoom and Reset zoom go back. The
+                        backend sends a mean per bucket of time (/api/streams/series).
+                        d3 does the arithmetic (scales, ticks, the line's path) and React writes the SVG; chart.ts
+                        has the calculations that need no drawing
     query/              QueryWorkspace owns the steps and runs them -> Query builder (StepEditor, steps.ts),
                         Query results (display.ts, options.ts, ResultOptionsPanel, ExportButtons), Python window
     graph/              Graph window: the graph of the last Run, drawn by GraphCanvas (React Flow, dagre layout)

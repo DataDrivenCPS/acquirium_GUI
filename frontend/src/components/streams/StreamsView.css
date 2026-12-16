@@ -1,15 +1,31 @@
-/* The Streams page: the filters in a column on the left, the list of streams in the rest of the width */
+/* The Streams page: the filters in a column on the left; in the rest of the width, the list of streams over
+   the plot of the picked ones */
 .streams-view {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr); /* the list may shrink; a wide table scrolls inside its block */
-  grid-template-areas: 'filters streams';
+  grid-template-areas: 'filters main';
   gap: 12px;
   align-items: start; /* each block is as tall as its own contents, not stretched to the other's height */
 
-  /* both blocks scroll inside themselves instead of making the whole page long;
+  /* the filters scroll inside their block instead of making the whole page long;
      140px is about what the page header, a block's title bar and the margins take */
   .window-body {
     max-height: calc(100svh - 140px);
+  }
+
+  /* the list takes the upper part of the screen and scrolls inside its block, which leaves the plot in view */
+  .window--streams .window-body {
+    max-height: 38svh;
+  }
+
+  /* a folded-up Plot block gives the list the height back (190px: the 140px above, and the folded block) */
+  .streams-main:has(.window--plot.window--collapsed) .window--streams .window-body {
+    max-height: calc(100svh - 190px);
+  }
+
+  /* the plot is as tall as its charts; with many of them the page scrolls */
+  .window--plot .window-body {
+    max-height: none;
   }
 
   /* the two title bars are equally tall, though only the Filters one holds a button */
@@ -20,12 +36,21 @@
   /* on a narrow screen the filters go on top, in less height so the list is still in view */
   @media (max-width: 900px) {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'filters' 'streams';
+    grid-template-areas: 'filters' 'main';
 
     .window--filters .window-body {
       max-height: 40svh;
     }
   }
+}
+
+/* the column beside the filters: the list, and under it the plot */
+.streams-main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0; /* lets a wide table scroll inside its block instead of stretching the column */
 }
 
 /* A table cell stays on one line (see .data-table), so a few long labels and equipment names would push the

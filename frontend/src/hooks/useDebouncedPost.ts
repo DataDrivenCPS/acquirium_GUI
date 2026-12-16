@@ -3,9 +3,11 @@ import { postJson } from '../api/http'
 
 // The latest answer. Only 'ok' carries data and only 'error' a message. A new answer replaces the
 // old one only when it arrives, so the page keeps showing the last answer instead of flickering.
+// asked is the body the answer is for, as JSON text: a caller that wants to mark an answer as out of date while
+// the next one is on its way compares it with JSON.stringify of the body it asks now.
 export type PostResult<T> =
   | { state: 'loading' } // no answer yet
-  | { state: 'ok'; data: T }
+  | { state: 'ok'; data: T; asked: string }
   | { state: 'error'; message: string }
 
 // POSTs body to url whenever body changes, but only once it has stopped changing for delayMs
@@ -22,7 +24,7 @@ export function useDebouncedPost<T>(url: string, body: unknown, delayMs = 300): 
     const controller = new AbortController() // lets us cancel the request if body changes again
     const timer = setTimeout(() => {
       postJson<T>(url, JSON.parse(payload), controller.signal)
-        .then((data) => setResult({ state: 'ok', data }))
+        .then((data) => setResult({ state: 'ok', data, asked: payload }))
         .catch((error: Error) => {
           if (error.name !== 'AbortError') setResult({ state: 'error', message: error.message })
         })

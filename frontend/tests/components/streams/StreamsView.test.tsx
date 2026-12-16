@@ -35,9 +35,9 @@ describe('StreamsView', () => {
 
   beforeEach(() => localStorage.clear()) // saved filters are kept in the browser (see savedFilters.ts)
 
-  it('has the Filters block before the Streams block, with a search bar and a group of toggle buttons per facet', async () => {
+  it('has the Filters block before the Streams block and the Plot block, with a search bar and a group of toggle buttons per facet', async () => {
     await open()
-    expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual(['Filters', 'Streams'])
+    expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual(['Filters', 'Streams', 'Plot'])
     expect(filters().getByRole('searchbox', { name: 'Search streams' })).toBeInTheDocument()
     expect(filters().getAllByRole('group').map((group) => within(group).getByRole('heading').textContent)).toEqual(['Measures', 'Signal', 'Equipment type', 'Quantity kind', 'Unit', 'Latest value', 'Plant model', 'Source']) // no stream has a process, so that one is left out
     expect(toggles('Signal')).toEqual(['Status 1', 'None 3'])
@@ -321,5 +321,38 @@ describe('StreamsView', () => {
     await user.keyboard('{Control>}')
     await user.click(rowOf('Pump state'))
     expect(list().getAllByRole('row', { selected: true })).toHaveLength(2)
+  })
+
+  // The Plot block under the list: a chart per picked stream (PlotWindow.test.tsx covers the block itself)
+  const plot = () => within(screen.getByRole('region', { name: 'Plot' }))
+  const charts = () => plot().queryAllByRole('figure').map((figure) => figure.getAttribute('aria-label'))
+
+  it('plots the picked streams, in the order of the list', async () => {
+    const user = await open([CPU, ...TRAIN])
+    expect(charts()).toEqual([])
+    await user.click(rowOf('Chlorine contactor TOC'))
+    expect(charts()).toEqual(['Chlorine contactor TOC'])
+    await user.keyboard('{Control>}')
+    await user.click(rowOf('Inlet TOC'))
+    await user.keyboard('{/Control}')
+    expect(charts()).toEqual(['Chlorine contactor TOC', 'Inlet TOC']) // by name, like the list
+    await user.selectOptions(orderBox(), 'Along the flow')
+    expect(charts()).toEqual(['Inlet TOC', 'Chlorine contactor TOC'])
+  })
+
+  it('keeps plotting a picked stream that the filters no longer list', async () => {
+    const user = await open([CPU, ...TRAIN])
+    await user.click(rowOf('Inlet TOC'))
+    await user.type(filters().getByRole('searchbox', { name: 'Search streams' }), 'cpu')
+    expect(labels()).toEqual(['CPU usage'])
+    expect(charts()).toEqual(['Inlet TOC'])
+  })
+
+  it("unpicks a stream when its chart's button takes it off the plot", async () => {
+    const user = await open()
+    await user.click(rowOf('CPU usage'))
+    await user.click(plot().getByRole('button', { name: 'Remove CPU usage from the plot' }))
+    expect(charts()).toEqual([])
+    expect(rowOf('CPU usage')).toHaveAttribute('aria-selected', 'false')
   })
 })

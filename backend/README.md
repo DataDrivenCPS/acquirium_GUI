@@ -66,6 +66,7 @@ Paths are shown without the `/api` prefix (`GET /api/streams`, and so on). Each 
 | `PUT /settings` | saves new settings and applies them to the next request (422 when out of range) |
 | `POST /settings/reset` | puts every setting back to its default |
 | `GET /streams` | every stream with its newest reading, the class of its property and where it sits (host, host type, processes, position along the flow). `?readings=false` skips the readings, the slow part on a large plant, and answers with none for every stream |
+| `POST /streams/series` | the history of chosen streams for the plot: one mean value per bucket of time and, for text readings, the states and the share of each bucket spent in each, over one window for all of them. The window is a named range that ends at their newest reading (`{points, range}`, range `day`, `week`, `month` or `year`) or a start and an end with their time zone (`{points, start, end}`); the bucket size is picked to cut it into about 300 buckets. A 400 with the reason for a window that cannot be plotted, a 501 when Acquirium cannot bucket readings or read only the changes of text (0.4.1 and older) |
 | `GET /drivers` | the drivers Acquirium runs |
 | `GET /query/attributes` | the attributes query steps can filter on |
 | `POST /query/python` | the steps as a Python script |
@@ -102,6 +103,7 @@ acquirium_gui/
   settings.py        the Settings model, load/save of settings.json, get()/use() for the values in force
   streams.py         live_streams(acq), has_streams(acq)
   flow.py            read_flow(acq): which unit feeds which, each unit's distance from the inlet, the process a place comes after
+  series.py          stream_series(acq, points, span, window): Acquirium's GET /timeseries with `every` (bucketed means per stream) and with `changes_only` (the states of its text readings); its 0.4.1 client has no call for either. bucket_size(length) picks the buckets
   drivers.py         live_drivers(address): Acquirium's GET /drivers/list (its Python client has no call for it)
   graph.py           matched_graph(acq, spec): nodes and connectedTo edges for what a query matches
   sample_data.py     sample rows and live_or_sample()

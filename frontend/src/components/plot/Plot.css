@@ -1,0 +1,173 @@
+/* The Plot window: one small chart per picked stream, stacked */
+.window--plot {
+  --series: #257de0; /* the color of the lines */
+}
+
+@media (prefers-color-scheme: dark) {
+  .window--plot {
+    --series: #338ced;
+  }
+}
+
+/* the From and To boxes, each after its name, in the toolbar beside the range buttons */
+.plot-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  input {
+    font: inherit;
+    font-size: 13px;
+  }
+}
+
+.plot-charts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0; /* lets a chart shrink with the window instead of holding it wide */
+
+  p {
+    margin: 0;
+  }
+}
+
+.series-chart {
+  margin: 0; /* a figure has a wide margin by default */
+
+  /* the heading of a chart: its name and where it sits on the left, the readout and the × on the right */
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}
+
+.chart-title {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+/* says that the stream also has readings of the other kind, which the chart does not draw */
+.chart-also {
+  font-size: 12px;
+  cursor: help;
+}
+
+.chart-readout {
+  margin-inline-start: auto; /* pushes the readout and the × to the right end */
+  font-variant-numeric: tabular-nums; /* digits of equal width, so the readout does not jitter as the pointer moves */
+  white-space: nowrap;
+
+  strong {
+    color: var(--text-h);
+  }
+}
+
+.chart-time {
+  margin-inline-start: 6px;
+  font-size: 12px;
+}
+
+.chart-remove {
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-h);
+  }
+}
+
+.chart-plot {
+  display: block; /* an svg sits on the text line by default, which leaves a gap under it */
+  overflow: visible; /* a time label at the very edge is not cut off */
+  cursor: crosshair;
+  touch-action: pan-y; /* on a touch screen a sideways drag is the chart's (it zooms); an up-down drag still scrolls */
+  user-select: none; /* a drag across the drawing does not select the numbers of its axes */
+  transition: opacity 0.15s;
+}
+
+/* the lines of an earlier answer, while the new ones are being read */
+.series-chart--stale .chart-plot {
+  opacity: 0.4;
+}
+
+/* the lines across the plot at the round values, and the one under it: thin and pale, so the data stands out */
+.chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+  shape-rendering: crispEdges; /* a one-pixel line stays one pixel, not a two-pixel blur */
+}
+
+.chart-tick {
+  fill: var(--text);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round; /* also draws a lone bucket, a line of no length, as a dot */
+}
+
+/* the stretch of time being dragged over, to zoom into: a pale wash of the line's color behind the line */
+.chart-band {
+  fill: var(--series);
+  fill-opacity: 0.16;
+  pointer-events: none;
+}
+
+/* a stream of text: a bar in the row of a state, over the time the stream is in it */
+.chart-run {
+  fill: var(--series);
+  shape-rendering: crispEdges; /* bars side by side meet without a seam between them */
+}
+
+/* a state the stream is in for the smaller part of a bucket: there another state has the solid bar */
+.chart-run--part {
+  fill-opacity: 0.32;
+}
+
+/* the name of a state the stream is in at the time pointed at */
+.chart-lane--at {
+  fill: var(--text-h);
+  font-weight: 600;
+}
+
+/* a remark under a chart */
+.chart-note {
+  font-size: 12px;
+}
+
+/* the time pointed at: a thin line down the plot, and a dot where it meets the stream's line */
+.chart-crosshair {
+  stroke: var(--text);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+  pointer-events: none;
+}
+
+.chart-dot {
+  fill: var(--series);
+  stroke: var(--bg); /* a ring in the page's color keeps the dot apart from the line it sits on */
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+/* shown in place of the drawing, as tall as it, so the charts below do not jump when the drawing arrives */
+.chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 112px;
+}

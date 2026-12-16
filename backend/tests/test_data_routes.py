@@ -4,6 +4,8 @@ from fastapi.testclient import TestClient
 import acquirium_gui.server as server
 from acquirium_gui.query_builder import QuerySpec, ResolutionError
 from acquirium_gui.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS
+from datetime import datetime, timezone
+from acquirium_gui.series import MAX_SERIES, RANGES, RangeError
 from acquirium_gui.server import app
 from fakes import DRIVER
 
@@ -61,6 +63,75 @@ def test_drivers_live(api, monkeypatch):
 def test_drivers_sample(api, monkeypatch):
     monkeypatch.setattr(server, "live_drivers", lambda address: [])
     assert api.get("/drivers").json() == {"source": "sample", "drivers": SAMPLE_DRIVERS}
+
+# ---------- /streams/series ----------
+
+SERIES = {"start": "2026-12-08T16:00:00+00:00", "end": "2026-12-15T16:03:14+00:00", "every_seconds": 1800,
+          "aggregate": "mean", "series": [{"point": "ns1:cpu_percent", "times": ["2026-12-15T16:00:00+00:00"], "values": [15.5], "states": None}]}
+
+# Asserts that the chosen points and the named range reach stream_series, and its answer is returned as it is
+@pytest.mark.fast
+def test_streams_series(api, monkeypatch):
+    seen = []
+    monkeypatch.setattr(server, "stream_series", lambda acq, points, span, window: seen.append((acq is server.acq, points, span, window)) or SERIES)
+    response = api.post("/streams/series", json={"points": ["ns1:cpu_percent", "ns1:mem"], "range": "week"})
+    assert response.status_code == 200
+    assert response.json() == SERIES
+    assert seen == [(True, ["ns1:cpu_percent", "ns1:mem"], "week", None)]
+
+# Asserts that every named range is accepted, and that naming none asks for the last day
+@pytest.mark.fast
+def test_streams_series_ranges(api, monkeypatch):
+    seen = []
+    monkeypatch.setattr(server, "stream_series", lambda acq, points, span, window: seen.append(span) or SERIES)
+    for span in RANGES:
+        assert api.post("/streams/series", json={"points": ["ns1:cpu_percent"], "range": span}).status_code == 200
+    api.post("/streams/series", json={"points": ["ns1:cpu_percent"]})
+    assert seen == [*RANGES, "day"]
+
+# Asserts that a start and an end, in place of a named range, reach stream_series as the window to read
+@pytest.mark.fast
+def test_streams_series_between_a_start_and_an_end(api, monkeypatch):
+    seen = []
+    monkeypatch.setattr(server, "stream_series", lambda acq, points, span, window: seen.append(window) or SERIES)
+    body = {"points": ["ns1:cpu_percent"], "start": "2026-12-01T00:00:00.000Z", "end": "2026-12-04T00:00:00-07:00"}
+    assert api.post("/streams/series", json=body).json() == SERIES
+    assert seen == [(datetime(2026, 12, 1, tzinfo=timezone.utc), datetime(2026, 12, 4, 7, tzinfo=timezone.utc))]
+
+# Asserts that no points, too many points, an unknown range, half a window, a window beside a range, and times with no time zone are rejected as invalid requests before anything is read
+@pytest.mark.fast
+@pytest.mark.parametrize("body", [
+    {"points": []},
+    {"points": [f"ns1:stream_{n}" for n in range(MAX_SERIES + 1)]},
+    {"points": ["ns1:cpu_percent"], "range": "decade"},
+    {"points": ["ns1:cpu_percent"], "start": "2026-12-01T00:00:00Z"},
+    {"points": ["ns1:cpu_percent"], "end": "2026-12-01T00:00:00Z"},
+    {"points": ["ns1:cpu_percent"], "range": "day", "start": "2026-12-01T00:00:00Z", "end": "2026-12-02T00:00:00Z"},
+    {"points": ["ns1:cpu_percent"], "start": "2026-12-01T00:00:00", "end": "2026-12-02T00:00:00"},
+])
+def test_streams_series_invalid_request(api, monkeypatch, body):
+    monkeypatch.setattr(server, "stream_series", lambda acq, points, span, window: pytest.fail("nothing should be read"))
+    assert api.post("/streams/series", json=body).status_code == 422
+
+# Asserts that a window that cannot be plotted (it ends before it starts, say) is a 400 with the reason, for the page to show
+@pytest.mark.fast
+def test_streams_series_refused_window(api, monkeypatch):
+    def refuse(acq, points, span, window):
+        raise RangeError("The start of the range must be before its end")
+    monkeypatch.setattr(server, "stream_series", refuse)
+    response = api.post("/streams/series", json={"points": ["ns1:cpu_percent"], "start": "2026-12-02T00:00:00Z", "end": "2026-12-01T00:00:00Z"})
+    assert response.status_code == 400
+    assert response.json()["detail"] == "The start of the range must be before its end"
+
+# Asserts that an Acquirium too old to summarize readings is reported as a 501 with the reason, not as a crash
+@pytest.mark.fast
+def test_streams_series_needs_an_acquirium_that_buckets(api, monkeypatch):
+    def refuse(acq, points, span, window):
+        raise NotImplementedError("This Acquirium server cannot summarize readings over time")
+    monkeypatch.setattr(server, "stream_series", refuse)
+    response = api.post("/streams/series", json={"points": ["ns1:cpu_percent"]})
+    assert response.status_code == 501
+    assert response.json() == {"detail": "This Acquirium server cannot summarize readings over time"}
 
 # ---------- /query/* ----------
 # Most of these tests swap query_builder's functions for fakes and check only what the routes themselves
