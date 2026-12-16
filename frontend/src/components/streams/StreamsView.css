@@ -37,6 +37,13 @@
   white-space: normal;
 }
 
+/* the Order box, after the count of streams in the list's toolbar */
+.stream-order {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* the search bar, as wide as the filter column */
 .stream-search {
   box-sizing: border-box;
@@ -99,4 +106,35 @@
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   opacity: 0.75;
+}
+
+/* a saved filter: its button, with a small delete button stuck to it */
+.saved-filter {
+  display: inline-flex;
+  align-items: center;
+}
+
+.saved-delete {
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-h);
+  }
+}
+
+/* the box to name the filters in force, with its Save button; the box takes the width that is left */
+.saved-form {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+
+  input {
+    flex: 1;
+    min-width: 0; /* lets the box shrink below the width a browser gives a text box by default */
+  }
 }

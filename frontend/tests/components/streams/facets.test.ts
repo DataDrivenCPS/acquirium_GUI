@@ -16,8 +16,8 @@ const facet = (key: string) => FACETS.find((one) => one.key === key)!
 const points = (streams: Stream[]) => streams.map((stream) => stream.point)
 
 describe('FACETS', () => {
-  it('offers where a stream sits, then what it measures, then where its data stands, in that order', () => {
-    expect(FACETS.map(({ title }) => title)).toEqual(['Process', 'Equipment type', 'Quantity kind', 'Substance', 'Unit', 'Latest value', 'Plant model', 'Source'])
+  it('offers what a stream measures, then where it sits, then the details of its data, in that order', () => {
+    expect(FACETS.map(({ title }) => title)).toEqual(['Measures', 'Signal', 'Process', 'Equipment type', 'Quantity kind', 'Unit', 'Latest value', 'Plant model', 'Source'])
   })
 
   it('files the latest value as a number, text or no reading', () => {
@@ -32,8 +32,38 @@ describe('FACETS', () => {
 
   it('names a process without the Process- every process starts with', () => {
     expect(facet('process').label('watr:Process-UVIrradiation')).toBe('UVIrradiation')
-    expect(facet('substance').label('watr:Constituent-OrganicCarbon')).toBe('Constituent-OrganicCarbon')
     expect(facet('host_type').label('watr:Pump')).toBe('Pump')
+  })
+})
+
+describe('the Measures facet', () => {
+  it('files a stream under its substance when it has one, else under its quantity kind, by the name people say', () => {
+    const { valueOf, label } = facet('measure')
+    const ph: Stream = { ...CPU, quantity_kind: 'quantitykind:Acidity' }
+    expect([TOC, ph, FLOW].map((stream) => label(valueOf(stream) as string))).toEqual(['TOC', 'pH', 'Volume flow rate'])
+    expect(valueOf(PUMP_STATE)).toBeNull() // measures nothing the model names
+  })
+
+  it('puts streams of one substance in one group, whatever their quantity kind and unit', () => {
+    const ppm: Stream = { ...TOC, point: 'plant:o3-ppm', quantity_kind: 'quantitykind:AmountOfSubstanceFraction', unit: 'unit:PPM', substance: 'watr:Disinfectant-Ozone' }
+    const mgl: Stream = { ...TOC, point: 'plant:o3-mgl', quantity_kind: 'quantitykind:MassConcentration', unit: 'unit:MilliGM-PER-L', substance: 'watr:Disinfectant-Ozone' }
+    expect(facetOptions(facet('measure'), [ppm, mgl, TOC], [ppm, mgl, TOC]).map(({ label, count }) => [label, count])).toEqual([['Ozone', 2], ['TOC', 1]])
+  })
+})
+
+describe('the Signal facet', () => {
+  const { valueOf, label } = facet('signal')
+  const typed = (property_type: string | null): Stream => ({ ...CPU, property_type })
+
+  it('files a stream as a measurement, a status or a command by the class of its property', () => {
+    const classes = ['s223:QuantifiableObservableProperty', 's223:EnumeratedObservableProperty', 's223:QuantifiableActuatableProperty', 's223:EnumeratedActuatableProperty', 's223:Property']
+    expect(classes.map((cls) => label(valueOf(typed(cls)) as string))).toEqual(['Measurement', 'Status', 'Command', 'Command', 'Measurement'])
+  })
+
+  it('has nothing for a raw channel, nor for a stream from a backend that does not send the class yet', () => {
+    expect(valueOf(typed(null))).toBeNull()
+    const { property_type: _, ...older } = CPU
+    expect(valueOf(older as Stream)).toBeNull()
   })
 })
 

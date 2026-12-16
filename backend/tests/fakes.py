@@ -1,8 +1,8 @@
 """Stand-in Acquirium payloads, so unit tests never start a real server."""
 
 # Keys every stream row has, live or sample (the frontend's Stream type)
-STREAM_KEYS = {"point", "label", "quantity_kind", "unit", "data_source", "substance", "described",
-               "host", "host_label", "host_type", "processes", "latest_time", "latest_value"}
+STREAM_KEYS = {"point", "label", "quantity_kind", "unit", "data_source", "substance", "described", "property_type",
+               "host", "host_label", "host_type", "processes", "flow_position", "latest_time", "latest_value"}
 
 # One entry in the shape Acquirium 0.4.0a8's GET /drivers/list returns
 DRIVER = {

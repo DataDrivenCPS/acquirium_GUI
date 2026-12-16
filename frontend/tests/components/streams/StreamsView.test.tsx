@@ -1,6 +1,6 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { Stream } from '../../../src/api/types'
 import StreamsView from '../../../src/components/streams/StreamsView'
 import { CPU, PUMP_STATE } from '../../support/fixtures'
@@ -28,15 +28,20 @@ describe('StreamsView', () => {
   const toggle = (group: string, name: string) => within(filters().getByRole('group', { name: group })).getByRole('button', { name: new RegExp(`^${name} \\d+$`) })
   const toggles = (group: string) => within(filters().getByRole('group', { name: group })).getAllByRole('button').map((button) => button.textContent)
   const labels = () => list().getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0].textContent)
-  const rowOf = (label: string) => list().getByRole('cell', { name: label }).closest('tr')!
+  // the row of the stream with this label (the label is the row's first cell; a Measures button can have the same name)
+  const rowOf = (label: string) => list().getAllByRole('row').slice(1).find((row) => within(row).getAllByRole('cell')[0].textContent === label)!
   // the first cells of a stream's row: its label, its equipment and its processes
   const place = (label: string) => within(rowOf(label)).getAllByRole('cell').slice(0, 3).map((cell) => cell.textContent)
+
+  beforeEach(() => localStorage.clear()) // saved filters are kept in the browser (see savedFilters.ts)
 
   it('has the Filters block before the Streams block, with a search bar and a group of toggle buttons per facet', async () => {
     await open()
     expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual(['Filters', 'Streams'])
     expect(filters().getByRole('searchbox', { name: 'Search streams' })).toBeInTheDocument()
-    expect(filters().getAllByRole('group').map((group) => within(group).getByRole('heading').textContent)).toEqual(['Equipment type', 'Quantity kind', 'Unit', 'Latest value', 'Plant model', 'Source']) // no stream has a process or a substance, so those two are left out
+    expect(filters().getAllByRole('group').map((group) => within(group).getByRole('heading').textContent)).toEqual(['Measures', 'Signal', 'Equipment type', 'Quantity kind', 'Unit', 'Latest value', 'Plant model', 'Source']) // no stream has a process, so that one is left out
+    expect(toggles('Signal')).toEqual(['Status 1', 'None 3'])
+    expect(toggles('Measures')).toEqual(['Dimensionless ratio 2', 'Volume flow rate 1', 'None 1'])
     expect(toggles('Unit')).toEqual(['M3-PER-HR 1', 'PERCENT 2', 'None 1']) // by name, None last, each with its count
     expect(toggles('Latest value')).toEqual(['No reading 1', 'Number 2', 'Text 1'])
     for (const button of filters().getAllByRole('button', { name: /\d$/ })) expect(button).toHaveAttribute('aria-pressed', 'false')
@@ -46,7 +51,7 @@ describe('StreamsView', () => {
 
   it('lists each stream with its equipment and its processes, in place of its source and its property identifier', async () => {
     await open([CPU, PUMP_STATE, TOC, UV])
-    expect(list().getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Label', 'Equipment', 'Process', 'Latest value', 'Unit', 'Latest reading (local time)', 'Quantity kind'])
+    expect(list().getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Label', 'Equipment', 'Process', 'Latest value', 'Unit', 'Measures', 'Latest reading (local time)'])
     expect(place('UV current')).toEqual(['UV current', 'LPUV reactor', 'AdvancedOxidation, UVIrradiation'])
     expect(place('Pump state')).toEqual(['Pump state', 'Booster pump', '—']) // a pump that is part of no process
     expect(place('TOC')).toEqual(['TOC', 'pipe', 'Ozonation']) // equipment with no label of its own goes by its name
@@ -59,6 +64,123 @@ describe('StreamsView', () => {
     expect(list().getByTitle('plant:lpuv')).toHaveTextContent('LPUV reactor')
     expect(list().getByTitle('watr:Process-AdvancedOxidation, watr:Process-UVIrradiation')).toHaveTextContent('AdvancedOxidation, UVIrradiation')
     expect(list().queryByText('plant:uv')).not.toBeInTheDocument() // the identifier is not a column here
+  })
+
+  // Three TOC sensors along the plant and one the plant model does not place, as the backend sends them: by label
+  const TRAIN: Stream[] = [
+    { ...TOC, point: 'plant:toc-b', label: 'BAF effluent TOC', flow_position: 11 },
+    { ...TOC, point: 'plant:toc-c', label: 'Chlorine contactor TOC', flow_position: 35 },
+    { ...TOC, point: 'plant:toc-i', label: 'Inlet TOC', flow_position: 3 },
+    { ...TOC, point: 'plant:toc-l', label: 'Lab TOC', flow_position: null },
+  ]
+  const orderBox = () => list().getByRole('combobox', { name: 'Order' })
+
+  it('lists the streams by name, and along the flow once the Order box says so', async () => {
+    const user = await open([CPU, ...TRAIN])
+    expect(orderBox()).toHaveValue('name')
+    expect(labels()).toEqual(['CPU usage', 'BAF effluent TOC', 'Chlorine contactor TOC', 'Inlet TOC', 'Lab TOC'])
+    await user.selectOptions(orderBox(), 'Along the flow')
+    expect(labels()).toEqual(['Inlet TOC', 'BAF effluent TOC', 'Chlorine contactor TOC', 'CPU usage', 'Lab TOC']) // the unplaced ones last
+  })
+
+  it('orders along the flow by itself while exactly one Measures group is picked, unless the Order box was set', async () => {
+    const user = await open([CPU, ...TRAIN])
+    await user.click(toggle('Measures', 'TOC'))
+    expect(orderBox()).toHaveValue('flow')
+    expect(labels()).toEqual(['Inlet TOC', 'BAF effluent TOC', 'Chlorine contactor TOC', 'Lab TOC'])
+    await user.click(toggle('Measures', 'Dimensionless ratio')) // two groups: back to names
+    expect(orderBox()).toHaveValue('name')
+    await user.click(toggle('Measures', 'Dimensionless ratio'))
+    await user.selectOptions(orderBox(), 'By name') // a choice made in the box stays
+    expect(labels()).toEqual(['BAF effluent TOC', 'Chlorine contactor TOC', 'Inlet TOC', 'Lab TOC'])
+    await user.click(filters().getByRole('button', { name: 'Clear filters' })) // and Clear filters forgets it
+    await user.click(toggle('Measures', 'TOC'))
+    expect(orderBox()).toHaveValue('flow')
+  })
+
+  it('says what each stream measures, by the name of its Measures group, where the GUI page shows the quantity kind', async () => {
+    await open([CPU, PUMP_STATE, ...TRAIN])
+    const measures = (label: string) => within(rowOf(label)).getAllByRole('cell')[5]
+    expect(within(measures('Inlet TOC')).getByRole('button', { name: 'TOC' })).toHaveAttribute('title', expect.stringContaining('watr:Constituent-OrganicCarbon'))
+    expect(within(measures('CPU usage')).getByRole('button', { name: 'Dimensionless ratio' })).toBeInTheDocument()
+    expect(measures('Pump state')).toHaveTextContent('—') // measures nothing the model names
+    expect(within(measures('Pump state')).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('jumps from a stream to its group along the flow, with that stream marked, so what is before and after it is above and below', async () => {
+    const user = await open([CPU, PUMP_STATE, ...TRAIN])
+    await user.type(filters().getByRole('searchbox', { name: 'Search streams' }), 'toc')
+    await user.click(toggle('Plant model', 'Described'))
+    await user.selectOptions(orderBox(), 'By name')
+    await user.click(within(rowOf('BAF effluent TOC')).getByRole('button', { name: 'TOC' }))
+    expect(filters().getByRole('searchbox', { name: 'Search streams' })).toHaveValue('') // the other filters are dropped
+    expect(filters().getAllByRole('button', { pressed: true }).map((button) => button.textContent)).toEqual(['TOC 4'])
+    expect(orderBox()).toHaveValue('flow')
+    expect(labels()).toEqual(['Inlet TOC', 'BAF effluent TOC', 'Chlorine contactor TOC', 'Lab TOC'])
+    expect(list().getAllByRole('row', { selected: true })).toEqual([rowOf('BAF effluent TOC')])
+  })
+
+  it('jumps from the keyboard too, and a click on the button does not also pick the row as a plain click would', async () => {
+    const user = await open([CPU, ...TRAIN])
+    await user.click(rowOf('CPU usage'))
+    within(rowOf('Inlet TOC')).getByRole('button', { name: 'TOC' }).focus()
+    await user.keyboard('{Enter}')
+    expect(labels()).toEqual(['Inlet TOC', 'BAF effluent TOC', 'Chlorine contactor TOC', 'Lab TOC'])
+    expect(list().getAllByRole('row', { selected: true })).toEqual([rowOf('Inlet TOC')])
+  })
+
+  const search = () => filters().getByRole('searchbox', { name: 'Search streams' })
+  const nameBox = () => filters().getByRole('textbox', { name: 'Name for these filters' })
+  const savedButton = (name: string) => within(filters().getByRole('group', { name: 'Saved' })).getByRole('button', { name })
+  const saveAs = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.type(nameBox(), name)
+    await user.click(filters().getByRole('button', { name: 'Save' }))
+  }
+
+  it('offers to save the filters only while something filters, and only under a name', async () => {
+    const user = await open()
+    expect(filters().queryByRole('group', { name: 'Saved' })).not.toBeInTheDocument()
+    await user.click(toggle('Unit', 'PERCENT'))
+    expect(filters().getByRole('button', { name: 'Save' })).toBeDisabled()
+    await user.type(nameBox(), 'Percent')
+    expect(filters().getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+
+  it('saves the search, the picks and the order under a name, as a button that brings them back', async () => {
+    const user = await open()
+    await user.type(search(), 'tank')
+    await user.click(toggle('Unit', 'PERCENT'))
+    await user.selectOptions(orderBox(), 'Along the flow')
+    await saveAs(user, 'Tank percent')
+    expect(nameBox()).toHaveValue('') // ready for the next name
+    expect(savedButton('Tank percent')).toHaveAttribute('aria-pressed', 'true') // these are the filters in force
+    await user.click(filters().getByRole('button', { name: 'Clear filters' }))
+    expect(savedButton('Tank percent')).toHaveAttribute('aria-pressed', 'false')
+    expect(labels()).toHaveLength(4)
+    await user.click(savedButton('Tank percent'))
+    expect(search()).toHaveValue('tank')
+    expect(toggle('Unit', 'PERCENT')).toHaveAttribute('aria-pressed', 'true')
+    expect(orderBox()).toHaveValue('flow')
+    expect(labels()).toEqual(['Tank level'])
+  })
+
+  it('keeps the saved filters for the next visit, and deletes one with its delete button', async () => {
+    const user = await open()
+    await user.click(toggle('Unit', 'PERCENT'))
+    await saveAs(user, 'Percent')
+    await user.click(toggle('Unit', 'M3-PER-HR'))
+    await saveAs(user, 'Flow and percent')
+    cleanup() // leave the page and come back
+    const again = await open()
+    expect(within(filters().getByRole('group', { name: 'Saved' })).getAllByRole('button').map((button) => button.textContent)).toEqual(['Flow and percent', '×', 'Percent', '×'])
+    await again.click(savedButton('Percent'))
+    expect(labels()).toEqual(['CPU usage', 'Tank level'])
+    await again.click(filters().getByRole('button', { name: 'Delete Percent' }))
+    expect(filters().queryByRole('button', { name: 'Percent' })).not.toBeInTheDocument()
+    expect(toggle('Unit', 'PERCENT')).toHaveAttribute('aria-pressed', 'true') // deleting does not touch the filters in force
+    cleanup()
+    await open()
+    expect(within(filters().getByRole('group', { name: 'Saved' })).getAllByRole('button').map((button) => button.textContent)).toEqual(['Flow and percent', '×'])
   })
 
   it('narrows the list with the search bar', async () => {
@@ -105,7 +227,7 @@ describe('StreamsView', () => {
     const user = await open([CPU, PUMP_STATE, TOC, UV])
     expect(toggles('Process')).toEqual(['AdvancedOxidation 1', 'Ozonation 1', 'UVIrradiation 1', 'None 2'])
     expect(toggles('Equipment type')).toEqual(['Connection 1', 'Pump 1', 'UltravioletLightUnit 1', 'None 1'])
-    expect(toggles('Substance')).toEqual(['Constituent-OrganicCarbon 1', 'None 3'])
+    expect(toggles('Measures')).toEqual(['Dimensionless ratio 1', 'TOC 1', 'None 2'])
     expect(toggles('Plant model')).toEqual(['Described 3', 'Not described 1'])
     await user.click(toggle('Process', 'UVIrradiation'))
     expect(labels()).toEqual(['UV current']) // the reactor does two things, and is found under either

@@ -46,10 +46,12 @@ export type Stream = {
   data_source: string | null // origin tag, e.g. 'SCADA' or 'Lab'
   substance: string | null // what is measured in the water, e.g. 'watr:Constituent-OrganicCarbon'
   described: boolean // false for a raw channel: a stream that is stored but that the plant model says nothing about
+  property_type: string | null // the class of its property in the plant model, e.g. 's223:EnumeratedObservableProperty'; null for a raw channel
   host: string | null // what the stream sits on, e.g. 'ns1:feed-pump'; null when the plant model does not place it
   host_label: string | null // e.g. 'UF feed pump'
   host_type: string | null // e.g. 'watr:Pump'
-  processes: string[] // the treatment steps of the host, or of the unit feeding it, e.g. ['watr:Process-Ozonation']
+  processes: string[] // the treatment steps of the host, or the nearest ones upstream of it, e.g. ['watr:Process-Ozonation']
+  flow_position: number | null // how many units from the plant inlet the stream sits; null when the plant's flow does not reach it
   latest_time: string | null // ISO 8601 time of the newest reading; null when there is none yet
   latest_value: number | string | null
 }

@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import type { StreamsResponse } from '../../api/types'
+import type { Stream, StreamsResponse } from '../../api/types'
 import { usePolledJson } from '../../hooks/usePolledJson'
 import PolledBody from '../layout/PolledBody'
 import Window from '../layout/Window'
-import { PAGE_COLUMNS } from './columns'
+import { pageColumns } from './columns'
 import { FACETS, facetOptions, matchesPicks, togglePick, type Picks } from './facets'
 import { matchesFilter } from './filter'
+import { measureOf } from './measures'
+import { alongTheFlow, type Order } from './order'
+import { type Filters, loadSaved, type SavedFilters, storeSaved, withoutSaved, withSaved } from './savedFilters'
 import StreamFilters from './StreamFilters'
 import StreamsTable from './StreamsTable'
 import './StreamsView.css'
@@ -21,10 +24,24 @@ function StreamsView() {
   const [selected, setSelected] = useState<string[]>([]) // points of the rows picked on this page
   const [search, setSearch] = useState('') // what is typed in the search bar
   const [picks, setPicks] = useState<Picks>({}) // the toggle buttons that are on, by facet
+  const [chosenOrder, setChosenOrder] = useState<Order | null>(null) // what the Order box was set to; null while it was not touched
+
+  // The filters saved under a name. useState(loadSaved) reads them from the browser once, when the page opens;
+  // keep() shows a change and stores it for the next visit.
+  const [saved, setSaved] = useState<SavedFilters[]>(loadSaved)
+  const keep = (next: SavedFilters[]) => {
+    setSaved(next)
+    storeSaved(next)
+  }
+  const filters: Filters = { search, picks, order: chosenOrder }
 
   const streams = result.state === 'ok' ? result.data.streams : []
   const searched = streams.filter((stream) => matchesFilter(stream, search))
   const shown = searched.filter((stream) => matchesPicks(stream, picks))
+  // One picked Measures group is one quantity at several places of the plant (every TOC sensor, say), which reads
+  // best in the order the water passes them; anything else is listed by name, the order the backend sends.
+  const order = chosenOrder ?? (picks.measure?.length === 1 ? 'flow' : 'name')
+  const listed = order === 'flow' ? alongTheFlow(shown) : shown
   const facets = FACETS.map((facet) => {
     const picked = picks[facet.key] ?? []
     // a button's count is what picking it would show, so its own facet's picks are left out of the count
@@ -33,6 +50,16 @@ function StreamsView() {
   })
     // a facet in which every stream has the same value (no stream names a source, say) offers nothing to choose
     .filter(({ options, picked }) => options.length > 1 || picked.length > 0)
+  // The Measures button of a row: lists that stream's group alone, along the flow, with the stream marked, so the
+  // same quantity before it and after it is in the rows above and below
+  const showMeasure = (stream: Stream) => {
+    const measure = measureOf(stream)
+    if (measure === null) return
+    setSearch('')
+    setPicks({ measure: [measure] })
+    setChosenOrder(null) // one group picked: the page orders along the flow by itself
+    setSelected([stream.point])
+  }
   const filtering = search !== '' || Object.values(picks).some((values) => values.length > 0)
 
   return (
@@ -46,8 +73,21 @@ function StreamsView() {
         onClear={() => {
           setSearch('')
           setPicks({})
+          setChosenOrder(null)
         }}
         filtering={filtering}
+        saved={{
+          saved,
+          current: filters,
+          canSave: filtering,
+          onApply: (chosen) => {
+            setSearch(chosen.search)
+            setPicks(chosen.picks)
+            setChosenOrder(chosen.order)
+          },
+          onSave: (name) => keep(withSaved(saved, name, filters)),
+          onDelete: (name) => keep(withoutSaved(saved, name)),
+        }}
       />
       <Window title="Streams" area="streams" source={result.state === 'ok' ? result.data.source : undefined}>
         <PolledBody result={result}>
@@ -55,10 +95,18 @@ function StreamsView() {
             <>
               <div className="window-toolbar">
                 <span>{shown.length} of {streams.length} streams</span>
+                {/* a label around its control names it, so no id is needed to tie the two together */}
+                <label className="stream-order">
+                  Order
+                  <select value={order} onChange={(event) => setChosenOrder(event.target.value as Order)}>
+                    <option value="name">By name</option>
+                    <option value="flow">Along the flow</option>
+                  </select>
+                </label>
               </div>
               <StreamsTable
-                columns={PAGE_COLUMNS}
-                streams={shown}
+                columns={pageColumns(showMeasure)}
+                streams={listed}
                 selected={selected}
                 onSelect={setSelected}
                 empty={streams.length === 0 ? 'No streams.' : 'No streams match the filters.'}

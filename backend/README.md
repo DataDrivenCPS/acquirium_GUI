@@ -65,7 +65,7 @@ Paths are shown without the `/api` prefix (`GET /api/streams`, and so on). Each 
 | `GET /settings` | the settings' values, defaults and allowed ranges |
 | `PUT /settings` | saves new settings and applies them to the next request (422 when out of range) |
 | `POST /settings/reset` | puts every setting back to its default |
-| `GET /streams` | every stream with its newest reading and where it sits (host, host type, processes) |
+| `GET /streams` | every stream with its newest reading, the class of its property and where it sits (host, host type, processes, position along the flow) |
 | `GET /drivers` | the drivers Acquirium runs |
 | `GET /query/attributes` | the attributes query steps can filter on |
 | `POST /query/python` | the steps as a Python script |
@@ -101,6 +101,7 @@ acquirium_gui/
   config.py          load_config(path): validates a TOML path; raises ConfigError
   settings.py        the Settings model, load/save of settings.json, get()/use() for the values in force
   streams.py         live_streams(acq), has_streams(acq)
+  flow.py            read_flow(acq): which unit feeds which, each unit's distance from the inlet, the process a place comes after
   drivers.py         live_drivers(address): Acquirium's GET /drivers/list (its Python client has no call for it)
   graph.py           matched_graph(acq, spec): nodes and connectedTo edges for what a query matches
   sample_data.py     sample rows and live_or_sample()

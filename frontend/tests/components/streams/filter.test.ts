@@ -22,6 +22,7 @@ describe('matchesFilter', () => {
     expect(matchesFilter(PUMP_STATE, 'watr:pump')).toBe(true) // host type
     expect(matchesFilter(toc, 'ozonation')).toBe(true) // process
     expect(matchesFilter(toc, 'organic')).toBe(true) // substance
+    expect(matchesFilter(toc, 'toc')).toBe(true) // the name of what it measures (see measures.ts)
     expect(matchesFilter(PUMP_STATE, 'ozonation')).toBe(false)
   })
 

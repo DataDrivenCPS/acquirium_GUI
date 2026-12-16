@@ -66,7 +66,10 @@ src/
                         buttons per facet; facets.ts lists the facets and counts their buttons; a facet reads one field of
                         the backend's stream, such as its process or the type of its equipment) beside the same
                         table (StreamsTable), with picks of its own. columns.tsx lists each table's columns: the
-                        page shows a stream's equipment and processes where the window shows its source and identifier
+                        page shows a stream's equipment, processes and Measures group where the window shows its
+                        source, identifier and quantity kind. measures.ts names the groups (TOC, pH); order.ts sorts
+                        the streams along the flow, by the position the backend counts (flow.py there);
+                        savedFilters.ts keeps named filters in the browser (localStorage)
     query/              QueryWorkspace owns the steps and runs them -> Query builder (StepEditor, steps.ts),
                         Query results (display.ts, options.ts, ResultOptionsPanel, ExportButtons), Python window
     graph/              Graph window: the graph of the last Run, drawn by GraphCanvas (React Flow, dagre layout)
