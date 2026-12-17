@@ -50,16 +50,18 @@ Windows notes:
 
 ```
 src/
-  App.tsx, App.css      header (menu button, title, Status and Settings buttons) over the sidebar and three tab panels:
+  App.tsx, App.css      header (menu button, title, Status and Settings buttons) over the sidebar and four tab panels:
                         the operator grid (Streams | Graph, Query builder | Python, Query results, Drivers), the
-                        Streams page and the docs
+                        Streams page, the Dashboard and the docs. App keeps the dashboards and their plots:
+                        the Streams page adds a plot to one, the Dashboard page shows them
   api/types.ts          shapes of the backend's JSON; keep in sync with backend/acquirium_gui/server.py
   api/http.ts           postJson / putJson: send JSON, throw ApiError with a readable message (and candidates)
   format.ts             formatValue, formatTime, localName, unitName
   hooks/                usePolledJson (GET, and again after each answer once the Refresh Rate setting has passed, 1 minute
                         by default; components asking for the same URL share one poll; a null URL asks nothing),
                         useDebouncedPost (POST once edits pause for 300 ms; the answer says which body it is for, so a
-                        caller can show an old answer as out of date), useWidth (an element's width in pixels, for
+                        caller can show an old answer as out of date; it can send again at the refresh rate, which
+                        useRefreshMs gives), useWidth (an element's width in pixels, for
                         drawings)
   components/
     layout/             Window (titled, collapsible panel; flags sample data), DataTable, PolledBody, CollapseToggle
@@ -81,6 +83,13 @@ src/
                         backend sends a mean per bucket of time (/api/streams/series).
                         d3 does the arithmetic (scales, ticks, the line's path) and React writes the SVG; chart.ts
                         has the calculations that need no drawing
+    dashboard/          Dashboard page: several dashboards to switch between, make and delete. The Plot window adds
+                        to one from its title bar (a list of the dashboards, a name box and Add as plot, or Add as
+                        gauges). A dashboard shows its gauges in one block (GaugeWindow, Gauge: the newest reading of
+                        a stream on a dial between limits set by hand, or else its lowest and highest value of the
+                        last week; gauge.ts has the arithmetic), then each plot in a Plot window of its own with the
+                        streams and the stretch of time it was kept with. All of it reads again at the Refresh Rate
+                        setting. dashboards.ts keeps the dashboards in the browser (localStorage)
     query/              QueryWorkspace owns the steps and runs them -> Query builder (StepEditor, steps.ts),
                         Query results (display.ts, options.ts, ResultOptionsPanel, ExportButtons), Python window
     graph/              Graph window: the graph of the last Run, drawn by GraphCanvas (React Flow, dagre layout)
@@ -101,7 +110,8 @@ tests/                  mirrors src/; tests/support/ holds setup.ts, mockFetch.t
   flagged the same way everywhere. A new window also needs a cell in `grid-template-areas` in `App.css`, and its
   place in `App.tsx` must match its place on screen (that is the Tab key order; `tests/App.test.tsx` checks it).
 - A page is a sidebar tab: add it to `VIEWS` in `sidebar/Sidebar.tsx` and give it a `tabpanel` in `App.tsx`. A panel
-  whose tab is not selected is hidden, not removed, so its components are on the page from the start.
+  whose tab is not selected is hidden, not removed, so its components are on the page from the start. The Dashboard
+  is the exception: its plots would each ask the backend for history before anyone looks at them.
 - The backend decides whether data is live or sample (`source: 'live' | 'sample'`); the frontend only shows it.
 - A panel that folds up hides its contents (`hidden`) instead of removing them, so typed text and polling survive.
 - To add a status check: a backend route and test, its type in `api/types.ts`, a `describe*` function in

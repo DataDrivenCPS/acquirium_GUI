@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Stream } from '../../api/types'
 import PolledBody from '../layout/PolledBody'
 import Window from '../layout/Window'
-import PlotWindow from '../plot/PlotWindow'
+import PlotWindow, { type PlotSaving } from '../plot/PlotWindow'
 import { pageColumns } from './columns'
 import { FACETS, facetOptions, matchesPicks, togglePick, type Picks } from './facets'
 import { matchesFilter } from './filter'
@@ -21,7 +21,11 @@ import './StreamsView.css'
 // The list is the same one the GUI page's Streams window uses (useStreams, which shares the requests and lists the
 // streams before their newest values are in), but the filters and the picked rows here are this page's own:
 // picking a stream does not touch the GUI page's query results.
-function StreamsView() {
+type StreamsViewProps = {
+  savePlot?: PlotSaving // given, the Plot window offers to keep its plot on a dashboard (of the Dashboard page)
+}
+
+function StreamsView({ savePlot }: StreamsViewProps) {
   const { result, valuesPending } = useStreams()
   const [selected, setSelected] = useState<string[]>([]) // points of the rows picked on this page
   const [search, setSearch] = useState('') // what is typed in the search bar
@@ -124,7 +128,7 @@ function StreamsView() {
             )}
           </PolledBody>
         </Window>
-        <PlotWindow streams={plotted} onRemove={(point) => setSelected(selected.filter((other) => other !== point))} />
+        <PlotWindow streams={plotted} onRemove={(point) => setSelected(selected.filter((other) => other !== point))} saving={savePlot} />
       </div>
     </div>
   )

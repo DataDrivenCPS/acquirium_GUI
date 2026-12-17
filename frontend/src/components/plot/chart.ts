@@ -1,10 +1,15 @@
 import { bisectRight, median, timeDay, timeFormat, timeMinute, timeMonth, timeYear } from 'd3'
-import type { SeriesStates } from '../../api/types'
+import type { SeriesRange, SeriesStates } from '../../api/types'
 import { formatTime } from '../../format'
 
 // The small calculations behind a chart (SeriesChart.tsx), apart from the drawing so that they can be tested alone.
 // A time is a number here: milliseconds since 1970, which is how JavaScript counts time (Date.parse gives it).
 // A bucket is one stretch of time (5 minutes, a day) whose readings the backend has turned into one mean value.
+
+// What a plot shows: one of the named ranges (the last day, week, month or year before the newest reading), or the
+// stretch of time between two moments. Those are kept as the text the From and To boxes hold, '2026-12-01T00:00',
+// so that a half-typed date is not lost.
+export type Choice = { range: SeriesRange } | { from: string; to: string }
 
 // One point of a line: the start of a bucket and its value, or a null value where the line breaks
 export type LinePoint = { time: number; value: number | null }

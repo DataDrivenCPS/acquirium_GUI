@@ -1,12 +1,14 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../../../src/App'
 import { mockFetch } from '../../support/mockFetch'
 
-// The three-line button in the top-left corner shows and hides a sidebar with three tabs: the operator windows
-// (Acquirium GUI), the Streams page and the Documentation
+// The three-line button in the top-left corner shows and hides a sidebar with four tabs: the operator windows
+// (Acquirium GUI), the Streams page, the Dashboard and the Documentation
 describe('Sidebar', () => {
+  beforeEach(() => localStorage.clear()) // the dashboards are kept in the browser (see dashboards.ts)
+
   const open = () => {
     mockFetch({})
     render(<App />)
@@ -29,9 +31,9 @@ describe('Sidebar', () => {
     expect(menu()).toBeVisible()
   })
 
-  it('has the tabs Acquirium GUI, Streams and Documentation, with the GUI selected first', () => {
+  it('has the tabs Acquirium GUI, Streams, Dashboard and Documentation, with the GUI selected first', () => {
     open()
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Acquirium GUI', 'Streams', 'Documentation'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Acquirium GUI', 'Streams', 'Dashboard', 'Documentation'])
     expect(screen.getByRole('tab', { name: 'Acquirium GUI' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('region', { name: 'Streams' })).toBeVisible()
   })
@@ -55,6 +57,16 @@ describe('Sidebar', () => {
     await user.click(screen.getByRole('tab', { name: 'Acquirium GUI' }))
     expect(screen.getByRole('region', { name: 'Streams' })).toBeVisible()
     expect(screen.queryByRole('region', { name: 'Documentation' })).not.toBeInTheDocument()
+  })
+
+  it('shows the Dashboard page when its tab is chosen, in place of the windows', async () => {
+    const user = open()
+    await user.click(screen.getByRole('tab', { name: 'Dashboard' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    const page = screen.getByRole('tabpanel', { name: 'Dashboard' })
+    expect(page).toBeVisible()
+    expect(within(page).getByText(/Nothing on this dashboard yet/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Query builder' })).not.toBeInTheDocument()
   })
 
   it('shows the Streams page when its tab is chosen, in place of the windows and the documentation', async () => {

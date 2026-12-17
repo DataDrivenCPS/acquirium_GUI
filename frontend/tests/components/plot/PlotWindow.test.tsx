@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { SeriesResponse, Stream } from '../../../src/api/types'
 import PlotWindow from '../../../src/components/plot/PlotWindow'
-import { marginFor, toBoxTime } from '../../../src/components/plot/chart'
+import { marginFor, toBoxTime, windowBetween } from '../../../src/components/plot/chart'
 import { CPU, PUMP_STATE } from '../../support/fixtures'
 import { mockFetch, requestBodies } from '../../support/mockFetch'
 
@@ -44,6 +44,172 @@ describe('PlotWindow', () => {
   }
   const undo = () => plot().getByRole('button', { name: 'Undo zoom' })
   const reset = () => plot().getByRole('button', { name: 'Reset zoom' })
+
+  it('goes by another name and opens with another range when given them, with no × on its charts when not told what to do with one', async () => {
+    const fetchMock = mockFetch({ [SERIES]: (body) => ({ body: answer(body as { points: string[] }) }) })
+    render(<PlotWindow title="TOC train" streams={[TOC]} start={{ range: 'week' }} />)
+    const panel = within(screen.getByRole('region', { name: 'TOC train' }))
+    await panel.findByRole('img')
+    expect(within(panel.getByRole('group', { name: 'Range' })).getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true')
+    expect(asked(fetchMock)).toEqual([{ points: ['plant:toc'], range: 'week' }])
+    expect(panel.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument()
+  })
+
+  it('opens with the stretch of time between two moments when given them', async () => {
+    const fetchMock = mockFetch({ [SERIES]: (body) => ({ body: answer(body as { points: string[] }) }) })
+    render(<PlotWindow streams={[TOC]} start={{ from: '2026-12-01T00:00', to: '2026-12-02T00:00' }} />)
+    await plot().findByRole('img')
+    expect(box('From')).toHaveValue('2026-12-01T00:00')
+    expect(box('To')).toHaveValue('2026-12-02T00:00')
+    expect(asked(fetchMock)).toEqual([{ points: ['plant:toc'], ...windowBetween('2026-12-01T00:00', '2026-12-02T00:00') }])
+  })
+
+  it('shows the buttons it is given in its title bar', () => {
+    mockFetch({})
+    render(<PlotWindow streams={[]} actions={<button type="button">Remove</button>} empty="No streams left." />)
+    expect(plot().getByRole('button', { name: 'Remove' })).toBeInTheDocument()
+    expect(plot().getByText('No streams left.')).toBeInTheDocument()
+  })
+
+  describe('kept up to date', () => {
+    // advanceTimersByTimeAsync moves the fake clock forward and lets pending requests finish
+    const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+    const watch = (props: { live?: boolean; start?: { from: string; to: string } }) => {
+      vi.useFakeTimers()
+      const fetchMock = mockFetch({ [SERIES]: (body) => ({ body: answer(body as { points: string[] }) }) })
+      render(<PlotWindow streams={[TOC]} {...props} />)
+      return fetchMock
+    }
+
+    it('reads a range again each time the refresh rate has passed, when it is live', async () => {
+      const fetchMock = watch({ live: true })
+      await advance(300)
+      expect(asked(fetchMock)).toHaveLength(1)
+      await advance(3000) // the refresh rate until the settings say another
+      expect(asked(fetchMock)).toEqual([{ points: ['plant:toc'], range: 'day' }, { points: ['plant:toc'], range: 'day' }])
+    })
+
+    it('reads once when it is not live', async () => {
+      const fetchMock = watch({})
+      await advance(300)
+      await advance(10_000)
+      expect(asked(fetchMock)).toHaveLength(1)
+    })
+
+    it('does not read a stretch of time between two moments again: it does not move', async () => {
+      const fetchMock = watch({ live: true, start: { from: '2026-12-01T00:00', to: '2026-12-02T00:00' } })
+      await advance(300)
+      await advance(10_000)
+      expect(asked(fetchMock)).toHaveLength(1)
+    })
+  })
+
+  describe('adding to a dashboard', () => {
+    const saving = (streams: Stream[], dashboards = ['Dashboard'], shown = dashboards[0]) => {
+      const onSave = vi.fn()
+      const onGauges = vi.fn()
+      mockFetch({ [SERIES]: (body) => ({ body: answer(body as { points: string[] }) }) })
+      render(<PlotWindow streams={streams} onRemove={() => {}} saving={{ dashboards, open: shown, onSave, onGauges }} />)
+      return { onSave, onGauges, user: userEvent.setup() }
+    }
+    const nameBox = () => plot().getByRole('textbox', { name: 'Name for this plot' })
+    const add = () => plot().getByRole('button', { name: 'Add as plot' })
+    const addGauges = () => plot().getByRole('button', { name: /^Add as gauges?$/ })
+    const which = () => plot().queryByRole('combobox', { name: 'Dashboard to add to' })
+
+    it('is not offered unless the window is told what to do with a plot to keep', async () => {
+      open([TOC])
+      await plot().findByRole('img')
+      expect(plot().queryByRole('button', { name: 'Add as plot' })).not.toBeInTheDocument()
+      expect(plot().queryByRole('button', { name: /^Add as gauges?$/ })).not.toBeInTheDocument()
+      expect(plot().queryByRole('textbox', { name: 'Name for this plot' })).not.toBeInTheDocument()
+    })
+
+    it('hands over the dashboard, the typed name, the streams in the order of the charts and the range', async () => {
+      const { onSave, user } = saving([TOC, CPU])
+      await plot().findAllByRole('img')
+      expect(add()).toBeDisabled() // no name yet
+      await user.click(range('Week'))
+      await user.type(nameBox(), ' TOC train ')
+      await user.click(add())
+      expect(onSave).toHaveBeenCalledWith('Dashboard', 'TOC train', ['plant:toc', CPU.point], { range: 'week' })
+      expect(nameBox()).toHaveValue('')
+      expect(plot().getByText('Added.')).toBeInTheDocument()
+    })
+
+    it('adds on Enter in the name box like on the button', async () => {
+      const { onSave, user } = saving([TOC])
+      await plot().findByRole('img')
+      await user.type(nameBox(), 'Inlet{Enter}')
+      expect(onSave).toHaveBeenCalledWith('Dashboard', 'Inlet', ['plant:toc'], { range: 'day' })
+    })
+
+    it('hands over the stretch of time zoomed into, as what the From and To boxes hold', async () => {
+      const { onSave, user } = saving([TOC])
+      await plot().findByRole('img')
+      drag('Inlet TOC', 196, 484)
+      await user.type(nameBox(), 'Zoomed{Enter}')
+      expect(onSave).toHaveBeenCalledWith('Dashboard', 'Zoomed', ['plant:toc'], { from: box('From').value, to: box('To').value })
+      expect(box('From').value).not.toBe('')
+    })
+
+    it('has nothing to add while no stream is plotted', async () => {
+      const { user } = saving([])
+      await user.type(nameBox(), 'Empty')
+      expect(add()).toBeDisabled()
+      expect(addGauges()).toBeDisabled()
+    })
+
+    it('adds the streams as gauges instead, in the order of the charts, with no name needed', async () => {
+      const { onSave, onGauges, user } = saving([TOC, CPU])
+      await plot().findAllByRole('img')
+      expect(addGauges()).toHaveTextContent('Add as gauges')
+      await user.click(addGauges())
+      expect(onGauges).toHaveBeenCalledWith('Dashboard', ['plant:toc', CPU.point])
+      expect(onSave).not.toHaveBeenCalled()
+      expect(plot().getByText('Added.')).toBeInTheDocument()
+    })
+
+    it('calls one stream a gauge, and adds it to the dashboard chosen in the list', async () => {
+      const { onGauges, user } = saving([TOC], ['Plant', 'Lab', 'Spare'], 'Lab')
+      await plot().findByRole('img')
+      expect(addGauges()).toHaveTextContent('Add as gauge')
+      await user.selectOptions(which()!, 'Spare')
+      await user.click(addGauges())
+      expect(onGauges).toHaveBeenCalledWith('Spare', ['plant:toc'])
+    })
+
+    it('does not add gauges on Enter in the name box: that adds the plot', async () => {
+      const { onSave, onGauges, user } = saving([TOC])
+      await plot().findByRole('img')
+      await user.type(nameBox(), 'Inlet{Enter}')
+      expect(onSave).toHaveBeenCalled()
+      expect(onGauges).not.toHaveBeenCalled()
+    })
+
+    it('does not ask which dashboard while there is one', async () => {
+      saving([TOC])
+      await plot().findByRole('img')
+      expect(which()).not.toBeInTheDocument()
+    })
+
+    it('lists the dashboards when there are several, set to the open one', async () => {
+      saving([TOC], ['Plant', 'Lab', 'Spare'], 'Lab')
+      await plot().findByRole('img')
+      expect(within(which()!).getAllByRole('option').map((option) => option.textContent)).toEqual(['Plant', 'Lab', 'Spare'])
+      expect(which()).toHaveValue('Lab')
+    })
+
+    it('adds to the dashboard chosen in the list', async () => {
+      const { onSave, user } = saving([TOC], ['Plant', 'Lab', 'Spare'], 'Lab')
+      await plot().findByRole('img')
+      await user.type(nameBox(), 'Inlet{Enter}')
+      expect(onSave).toHaveBeenLastCalledWith('Lab', 'Inlet', ['plant:toc'], { range: 'day' })
+      await user.selectOptions(which()!, 'Spare')
+      await user.type(nameBox(), 'Inlet{Enter}')
+      expect(onSave).toHaveBeenLastCalledWith('Spare', 'Inlet', ['plant:toc'], { range: 'day' })
+    })
+  })
 
   it('asks to pick a stream, and asks the backend nothing, while none is picked', async () => {
     const { fetchMock } = open([])

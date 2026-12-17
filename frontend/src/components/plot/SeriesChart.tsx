@@ -51,7 +51,7 @@ type SeriesChartProps = {
   band: Stretch | null // the stretch of time being dragged over, in any chart of the plot; null while none is
   onBand: (band: Stretch | null) => void
   onZoom: (start: number, end: number) => void // told the stretch of time a drag across the drawing ended on
-  onRemove: () => void
+  onRemove?: () => void // told when the × is clicked; without it there is no ×
 }
 
 // One stream's readings over time, under a heading with its name: numbers as a line, text (OFF, ON, Run) as a row
@@ -142,9 +142,11 @@ function SeriesChart({ title, detail, unit, series, period, width, left = LEFT, 
         )}
         {/* <output> is the element for a result that changes as the user does something; screen readers read out its changes */}
         <output className="chart-readout">{readout}</output>
-        <button type="button" className="chart-remove" aria-label={`Remove ${title} from the plot`} title="Remove from the plot" onClick={onRemove}>
-          ×
-        </button>
+        {onRemove && (
+          <button type="button" className="chart-remove" aria-label={`Remove ${title} from the plot`} title="Remove from the plot" onClick={onRemove}>
+            ×
+          </button>
+        )}
       </figcaption>
       {series === undefined || period === null ? (
         <p className="muted chart-empty">Loading…</p>

@@ -1,11 +1,13 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../src/App'
 import { CPU, PUMP_STATE } from './support/fixtures'
 import { mockFetch, requestBodies } from './support/mockFetch'
 
 describe('App', () => {
+  beforeEach(() => localStorage.clear()) // the dashboards are kept in the browser (see dashboards.ts)
+
   it('lists the windows in screen order: streams and graph, the query tools, then drivers', () => {
     mockFetch({}) // no backend: the windows just say they're waiting for it to start
     render(<App />)
@@ -38,6 +40,102 @@ describe('App', () => {
     expect(await within(results).findByText('2 streams selected')).toBeInTheDocument()
     expect(requestBodies(fetchMock, 'POST /api/query/streams').at(-1)).toEqual({ points: [CPU.point, PUMP_STATE.point] })
     expect(within(streams).getAllByRole('row', { selected: true })).toHaveLength(2)
+  })
+
+  it('keeps the plots added on the Streams page on the dashboards of the Dashboard page, also when the app is opened again', async () => {
+    const series = ({ points }: { points: string[] }) => ({
+      start: '2026-12-14T16:00:00+00:00',
+      end: '2026-12-15T16:03:14+00:00',
+      every_seconds: 300,
+      aggregate: 'mean',
+      series: points.map((point) => ({ point, times: ['2026-12-15T16:00:00+00:00'], values: [15.5], states: null })),
+    })
+    const backend = () =>
+      mockFetch({
+        'GET /api/streams': { body: { source: 'live', streams: [CPU, PUMP_STATE] } },
+        'POST /api/streams/series': (body) => ({ body: series(body as { points: string[] }) }),
+      })
+    const streamsPage = () => within(screen.getByRole('tabpanel', { name: 'Streams' }))
+    const dashboard = () => within(screen.getByRole('tabpanel', { name: 'Dashboard' }))
+    const namePlot = () => streamsPage().getByRole('textbox', { name: 'Name for this plot' })
+    backend()
+    const first = render(<App />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'Streams' }))
+    await user.click((await streamsPage().findByRole('cell', { name: 'CPU usage' })).closest('tr')!)
+    await user.type(namePlot(), 'Load{Enter}')
+
+    await user.click(screen.getByRole('tab', { name: 'Dashboard' }))
+    expect(within(await dashboard().findByRole('region', { name: 'Load' })).getByRole('figure', { name: 'CPU usage' })).toBeInTheDocument()
+
+    // a second dashboard is open as soon as it is made, and is then the one the Streams page adds to
+    await user.type(dashboard().getByRole('textbox', { name: 'Name for a new dashboard' }), 'Lab{Enter}')
+    expect(dashboard().getByRole('button', { name: 'Lab 0', pressed: true })).toBeInTheDocument()
+    expect(dashboard().queryByRole('region', { name: 'Load' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Streams' }))
+    expect(streamsPage().getByRole('combobox', { name: 'Dashboard to add to' })).toHaveValue('Lab')
+    await user.type(namePlot(), 'Load again{Enter}')
+    await user.click(screen.getByRole('tab', { name: 'Dashboard' }))
+    expect(await dashboard().findByRole('region', { name: 'Load again' })).toBeInTheDocument()
+
+    first.unmount() // the app is closed, and opened again: on its first dashboard
+    backend()
+    render(<App />)
+    await user.click(screen.getByRole('tab', { name: 'Dashboard' }))
+    const again = within(await dashboard().findByRole('region', { name: 'Load' }))
+    await user.click(again.getByRole('button', { name: 'Remove Load from the dashboard' }))
+    expect(dashboard().queryByRole('region', { name: 'Load' })).not.toBeInTheDocument()
+    expect(dashboard().getByText(/Nothing on this dashboard yet/)).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('acquirium-gui:dashboard')!)).toEqual([
+      { name: 'Dashboard', panels: [], gauges: [] },
+      { name: 'Lab', panels: [{ name: 'Load again', points: [CPU.point], choice: { range: 'day' } }], gauges: [] },
+    ])
+  })
+
+  it('opens another dashboard when the open one is deleted', async () => {
+    localStorage.setItem('acquirium-gui:dashboard', JSON.stringify([{ name: 'Plant', panels: [] }, { name: 'Lab', panels: [] }]))
+    mockFetch({})
+    render(<App />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'Dashboard' }))
+    const dashboard = within(screen.getByRole('tabpanel', { name: 'Dashboard' }))
+    await user.click(dashboard.getByRole('button', { name: 'Lab 0' }))
+    await user.click(dashboard.getByRole('button', { name: 'Delete the dashboard Lab' }))
+    expect(dashboard.getByRole('button', { name: 'Plant 0', pressed: true })).toBeInTheDocument()
+    await user.click(dashboard.getByRole('button', { name: 'Delete the dashboard Plant' }))
+    expect(dashboard.getByRole('button', { name: 'Dashboard 0', pressed: true })).toBeInTheDocument() // there is always one
+  })
+
+  it('keeps the gauges added on the Streams page on the open dashboard, with the limits set for them there', async () => {
+    mockFetch({ 'GET /api/streams': { body: { source: 'live', streams: [CPU, PUMP_STATE] } } })
+    render(<App />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'Streams' }))
+    const streamsPage = within(screen.getByRole('tabpanel', { name: 'Streams' }))
+    await user.click((await streamsPage.findByRole('cell', { name: 'CPU usage' })).closest('tr')!)
+    await user.click(streamsPage.getByRole('button', { name: 'Add as gauge' }))
+
+    await user.click(screen.getByRole('tab', { name: 'Dashboard' }))
+    const dashboard = within(screen.getByRole('tabpanel', { name: 'Dashboard' }))
+    expect(dashboard.getByRole('button', { name: 'Dashboard 1', pressed: true })).toBeInTheDocument()
+    expect(await dashboard.findByRole('meter', { name: 'CPU usage' })).toHaveAttribute('aria-valuenow', '15.5')
+    await user.click(dashboard.getByRole('button', { name: 'Limits of CPU usage' }))
+    await user.type(dashboard.getByRole('spinbutton', { name: 'Low limit of CPU usage' }), '0')
+    await user.type(dashboard.getByRole('spinbutton', { name: 'High limit of CPU usage' }), '100{Enter}')
+    expect(dashboard.getByRole('meter', { name: 'CPU usage' })).toHaveAttribute('aria-valuemax', '100')
+    expect(JSON.parse(localStorage.getItem('acquirium-gui:dashboard')!)).toEqual([{ name: 'Dashboard', panels: [], gauges: [{ point: CPU.point, low: 0, high: 100 }] }])
+
+    await user.click(dashboard.getByRole('button', { name: 'Remove the gauge of CPU usage' }))
+    expect(dashboard.getByText(/Nothing on this dashboard yet/)).toBeInTheDocument()
+  })
+
+  it('reads nothing for the plots of the dashboards while another page is shown', async () => {
+    localStorage.setItem('acquirium-gui:dashboard', JSON.stringify([{ name: 'Plant', panels: [{ name: 'Load', points: [CPU.point], choice: { range: 'day' } }] }]))
+    const fetchMock = mockFetch({ 'GET /api/streams': { body: { source: 'live', streams: [CPU, PUMP_STATE] } } })
+    render(<App />)
+    await within(screen.getByRole('region', { name: 'Streams' })).findByRole('cell', { name: 'CPU usage' })
+    await new Promise((done) => setTimeout(done, 400)) // longer than the wait before a request is sent
+    expect(requestBodies(fetchMock, 'POST /api/streams/series')).toEqual([])
   })
 
   const streamsRequests = (fetchMock: ReturnType<typeof mockFetch>) => fetchMock.mock.calls.filter(([url]) => url === '/api/streams')

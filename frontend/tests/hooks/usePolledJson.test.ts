@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockFetch } from '../support/mockFetch'
-import { setRefreshSeconds, usePolledJson } from '../../src/hooks/usePolledJson'
+import { setRefreshSeconds, usePolledJson, useRefreshMs } from '../../src/hooks/usePolledJson'
 
 // advanceTimersByTimeAsync moves the fake clock forward and lets pending fetches finish;
 // act() tells React to apply the resulting state updates before we look
@@ -190,5 +190,18 @@ describe('usePolledJson', () => {
     await advance(10000)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(result.current).toEqual({ state: 'checking' })
+  })
+})
+
+describe('useRefreshMs', () => {
+  afterEach(() => {
+    setRefreshSeconds(3)
+  })
+
+  it('is the refresh rate in milliseconds, and follows it when it is set', () => {
+    const { result } = renderHook(() => useRefreshMs())
+    expect(result.current).toBe(3000)
+    act(() => setRefreshSeconds(60))
+    expect(result.current).toBe(60_000)
   })
 })

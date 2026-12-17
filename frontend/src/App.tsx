@@ -1,4 +1,6 @@
 import { useId, useState } from 'react'
+import DashboardView from './components/dashboard/DashboardView'
+import { type Dashboard, loadDashboards, storeDashboards, withDashboard, withGauges, withLimits, withoutDashboard, withoutGauge, withoutPanel, withPanel } from './components/dashboard/dashboards'
 import DocumentationView from './components/docs/DocumentationView'
 import DriversWindow from './components/drivers/DriversWindow'
 import QueryWorkspace from './components/query/QueryWorkspace'
@@ -15,6 +17,18 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(true) // the sidebar the three-line button shows and hides
   const [view, setView] = useState<ViewId>('gui') // which tab of the sidebar is selected
   const menuId = useId() // a page-unique id, so the menu button can say which element it opens
+  // The dashboards of the Dashboard page, each with its plots. They live here because two pages use them: the
+  // Streams page adds a plot to one and the Dashboard page shows them. useState(loadDashboards) reads them from
+  // the browser once, when the app opens; keep() shows a change and stores it for the next visit.
+  const [dashboards, setDashboards] = useState<Dashboard[]>(loadDashboards)
+  const keep = (next: Dashboard[]) => {
+    setDashboards(next)
+    storeDashboards(next)
+  }
+  // The dashboard that is open on the Dashboard page, which is also where the Streams page adds a plot unless told
+  // otherwise: the one last clicked or made or, before that and once that one is deleted, the first.
+  const [chosenDashboard, setChosenDashboard] = useState<string | null>(null)
+  const openDashboard = (dashboards.find((dashboard) => dashboard.name === chosenDashboard) ?? dashboards[0]).name
 
   return (
     // <> ... </> groups elements without adding an extra tag to the page
@@ -45,7 +59,33 @@ function App() {
             </div>
           </div>
           <div role="tabpanel" id="panel-streams" aria-labelledby="tab-streams" hidden={view !== 'streams'}>
-            <StreamsView />
+            <StreamsView
+              savePlot={{
+                dashboards: dashboards.map((dashboard) => dashboard.name),
+                open: openDashboard,
+                onSave: (dashboard, name, points, choice) => keep(withPanel(dashboards, dashboard, { name, points, choice })),
+                onGauges: (dashboard, points) => keep(withGauges(dashboards, dashboard, points)),
+              }}
+            />
+          </div>
+          <div role="tabpanel" id="panel-dashboard" aria-labelledby="tab-dashboard" hidden={view !== 'dashboard'}>
+            {/* unlike the other pages, the dashboard is only on the page while its tab is selected: each of its
+                plots reads its streams' history from the backend, which is not needed until someone looks */}
+            {view === 'dashboard' && (
+              <DashboardView
+                dashboards={dashboards}
+                open={openDashboard}
+                onOpen={setChosenDashboard}
+                onCreate={(name) => {
+                  keep(withDashboard(dashboards, name))
+                  setChosenDashboard(name)
+                }}
+                onDelete={(name) => keep(withoutDashboard(dashboards, name))}
+                onRemove={(plot) => keep(withoutPanel(dashboards, openDashboard, plot))}
+                onRemoveGauge={(point) => keep(withoutGauge(dashboards, openDashboard, point))}
+                onLimits={(point, limits) => keep(withLimits(dashboards, openDashboard, point, limits))}
+              />
+            )}
           </div>
           <div role="tabpanel" id="panel-docs" aria-labelledby="tab-docs" hidden={view !== 'docs'}>
             <DocumentationView />

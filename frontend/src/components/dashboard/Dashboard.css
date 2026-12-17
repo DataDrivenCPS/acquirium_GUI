@@ -1,0 +1,191 @@
+/* On top of the page: the buttons that switch between the dashboards, and the box that makes a new one */
+.dashboard-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+
+  /* .saved-form is the name box and button of the saved filters, which sit under their buttons and fill a column */
+  .saved-form {
+    margin-top: 0;
+
+    input {
+      flex: none;
+      width: 16em;
+      font: inherit;
+      font-size: 13px;
+    }
+  }
+}
+
+/* The plots of a dashboard: side by side where two fit, each at least 560px wide, else one under the other.
+   (A Window asks for a named cell of a grid, which a flex container ignores.) */
+.dashboard {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start; /* each block is as tall as its own charts, not stretched to its neighbour's height */
+
+  > .window {
+    flex: 1 1 560px;
+    min-width: 0; /* lets a block shrink to its share of the row */
+  }
+}
+
+/* What is on a dashboard, top to bottom: the block of its gauges, then its plots */
+.dashboard-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* The gauges of a dashboard, in rows */
+.gauges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 20px;
+}
+
+.gauges-note {
+  margin: 0 0 10px;
+}
+
+/* One gauge: its name, its dial and the time of its reading, centred in a column. The gauges of a row are equally
+   tall, and a name takes what is left over, so the dials of a row line up under names of one line and of three. */
+.gauge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 180px;
+  margin: 0;
+  text-align: center;
+
+  figcaption {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: flex-end;
+    font-size: 13px;
+    overflow-wrap: anywhere; /* a long name without spaces wraps instead of widening its gauge */
+  }
+}
+
+.gauge-time {
+  min-height: 1.5em;
+}
+
+.gauge-dial {
+  line-height: 0; /* no gap under the drawing */
+}
+
+/* the ring's track is a pale step of the color it is filled with */
+.gauge-track {
+  fill: var(--series);
+  fill-opacity: 0.18;
+}
+
+.gauge-fill {
+  fill: var(--series);
+}
+
+.gauge-value {
+  fill: var(--text-h);
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* a reading that is text, or none: as tall as a dial, so the gauges of a row line up */
+.gauge-state {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100px;
+  font-size: 12px;
+
+  strong {
+    color: var(--text-h);
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+}
+
+/* a limit that was set by hand is written bolder than an end that follows the readings */
+.gauge-end--set {
+  fill: var(--text-h);
+  font-weight: 700;
+}
+
+/* said when the reading is past a limit: in words, since the dial only shows full or empty then */
+.gauge-past {
+  color: var(--text-h);
+  font-size: 12px;
+}
+
+/* the dial or the state of a gauge; the button that takes the gauge off is placed against it */
+.gauge-face {
+  position: relative;
+  width: 100%;
+}
+
+/* the small button that takes a gauge off, in the top right corner of its dial */
+.gauge-remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  line-height: 1.2;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-h);
+  }
+}
+
+/* the button that opens the two boxes for the limits: plain text, underlined like a link */
+.gauge-limits-toggle {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline dotted;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-h);
+  }
+}
+
+/* the last line of a gauge: the note about a limit and the Limits button side by side, or the boxes that set the
+   limits. As tall as the boxes either way, so opening them moves nothing. */
+.gauge-foot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+}
+
+.gauge-limits {
+  display: flex;
+  gap: 4px;
+
+  input,
+  button {
+    font: inherit;
+    font-size: 12px;
+  }
+
+  input {
+    width: 4.6em;
+    min-width: 0;
+  }
+}

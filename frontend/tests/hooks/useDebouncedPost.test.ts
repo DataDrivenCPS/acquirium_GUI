@@ -72,4 +72,37 @@ describe('useDebouncedPost', () => {
     await advance(300)
     expect(result.current).toEqual({ state: 'error', message: 'bad steps' })
   })
+
+  it('sends the same body again each time againMs has passed since the last answer, when given one', async () => {
+    const fetchMock = mockFetch(echo)
+    renderHook(() => useDebouncedPost('/api/echo', { a: 1 }, 300, 5000))
+    await advance(300)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await advance(4999)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await advance(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await advance(5000)
+    expect(requestBodies(fetchMock, 'POST /api/echo')).toEqual([{ a: 1 }, { a: 1 }, { a: 1 }])
+  })
+
+  it('tries again after an error too, and reports the answer once there is one', async () => {
+    let down = true
+    mockFetch({ 'POST /api/echo': (body) => (down ? { status: 500, body: { detail: 'down' } } : { body: { got: body } }) })
+    const { result } = renderHook(() => useDebouncedPost('/api/echo', { a: 1 }, 300, 5000))
+    await advance(300)
+    expect(result.current).toEqual({ state: 'error', message: 'down' })
+    down = false
+    await advance(5000)
+    expect(result.current).toEqual({ state: 'ok', data: { got: { a: 1 } }, asked: '{"a":1}' })
+  })
+
+  it('stops sending again once the component is gone', async () => {
+    const fetchMock = mockFetch(echo)
+    const { unmount } = renderHook(() => useDebouncedPost('/api/echo', { a: 1 }, 300, 5000))
+    await advance(300)
+    unmount()
+    await advance(20000)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
 })

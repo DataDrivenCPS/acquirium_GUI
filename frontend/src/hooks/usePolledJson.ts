@@ -41,6 +41,21 @@ function wait(poll: Poll) {
   poll.timer = setTimeout(poll.check, poll.result.state === 'ok' ? refreshMs : RETRY_MS)
 }
 
+// The components that show something that depends on the refresh rate itself (see useRefreshMs)
+const rateListeners = new Set<() => void>()
+const joinRate = (tell: () => void) => {
+  rateListeners.add(tell)
+  return () => {
+    rateListeners.delete(tell)
+  }
+}
+
+// The refresh rate in milliseconds, for a component that asks the backend in another way than usePolledJson and
+// wants to ask again at the same rate (see useDebouncedPost). The component is rendered again when the rate changes.
+export function useRefreshMs(): number {
+  return useSyncExternalStore(joinRate, () => refreshMs)
+}
+
 // Sets how long the polls wait after an answer. The Settings window calls it when the settings arrive and on
 // every change. Polls that are waiting start their wait again, so a shorter rate applies right away.
 export function setRefreshSeconds(seconds: number) {
@@ -49,6 +64,7 @@ export function setRefreshSeconds(seconds: number) {
   polls.forEach((poll) => {
     if (poll.timer !== undefined) wait(poll) // one with no timer is mid-check, and waits at the new rate after it
   })
+  rateListeners.forEach((tell) => tell())
 }
 
 // Starts polling url: one check right away, then one each time the wait after the last check is over

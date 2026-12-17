@@ -9,6 +9,23 @@
   }
 }
 
+/* in the title bar: the box that names the plot and the button that adds it to the dashboard */
+.plot-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  input,
+  select {
+    font: inherit;
+    font-size: 13px;
+  }
+
+  input {
+    width: 14em;
+  }
+}
+
 /* the From and To boxes, each after its name, in the toolbar beside the range buttons */
 .plot-time {
   display: inline-flex;
