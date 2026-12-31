@@ -26,8 +26,8 @@ const summaryColumns = (answer: FilterRunsResponse): Column<FilterSummary>[] => 
   { header: 'Runs', numeric: true, cell: (line) => line.runs },
   { header: 'In use per run', title: 'The middle one of its runs from backwash to backwash', numeric: true, cell: (line) => hours(line.hours) },
   { header: 'Treated per run', title: 'The middle one of its runs from backwash to backwash', numeric: true, cell: (line) => amount(line.volume, answer.volume_unit) },
-  { header: 'Valve after the first → last backwash', title: 'A valve that has to open further after each backwash: the backwash no longer cleans the filter', numeric: true, cell: (line) => valve(line.valve) },
-  { header: 'Permeability over a run', title: 'The middle one of its runs', numeric: true, cell: (line) => <strong>{percent(line.change)}</strong> },
+  { header: 'Valve after backwash', title: 'After the first → after the last backwash of the range. A valve that has to open further after each backwash: the backwash no longer cleans the filter', numeric: true, cell: (line) => valve(line.valve) },
+  { header: 'Permeability', title: 'How it changed over a run: the middle one of its runs', numeric: true, cell: (line) => <strong>{percent(line.change)}</strong> },
   { header: 'Worst run', cell: (line) => (line.worst === null || line.worst.change_percent! >= 0 ? '—' : `${percent(line.worst.change_percent)} from ${shortTime(Date.parse(line.worst.start)).slice(0, 10)}`) },
   { header: 'Ended clogged', numeric: true, cell: (line) => (line.clogged === 0 ? 'none' : `▲ ${line.clogged} of ${line.runs}`) },
 ]
