@@ -158,7 +158,7 @@ def test_readings_empty_pull_with_group_by_is_empty():
 def test_run_query_readings_passes_limit_and_order():
     query = FakeQuery()
     result = run_query(acquirium(query), spec({"view": "readings", "limit": 50, "order": "asc", "shape": "wide"}))
-    assert query.data_calls == [{"cast_value": "float", "limit": 50, "order": "asc"}]
+    assert query.data_calls == [{"cast_value": "float", "value_mode": "typed", "limit": 50, "order": "asc"}]
     assert result["columns"] == ["time", "flow", "temp"]
     assert result["rows"][0] == ["2026-01-01 00:00:00", "1.0", "10.0"]  # every cell is text, like the metadata table
     assert result["total_rows"] == 2 and result["truncated"] is False

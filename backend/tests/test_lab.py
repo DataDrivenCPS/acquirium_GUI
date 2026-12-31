@@ -2,7 +2,7 @@ from datetime import datetime
 from types import SimpleNamespace
 import openpyxl
 import pytest
-import acquirium_gui.lab as lab
+import acquirium_gui.timeseries as timeseries
 from acquirium_gui.lab import collect, detection_limit, import_workbook, lab_check, lab_samples, tables
 from plant import Plant, at, every_minute, site, stream
 
@@ -58,7 +58,7 @@ def results(location, parameter="toc"):
 
 def verdicts(monkeypatch, readings, streams):
     plant = Plant(readings)
-    monkeypatch.setattr(lab, "read_timeseries", plant.read)
+    monkeypatch.setattr(timeseries, "_post", plant.post)
     rows = lab_check(plant.acq, PROFILE, streams, at(0), at(24))["rows"]
     return [(row["lab_label"], row["sensor_label"], row["verdict"], row["off_percent"]) for row in rows]
 
@@ -92,6 +92,6 @@ def test_shared_analyzer(monkeypatch):
 @pytest.mark.fast
 def test_samples(monkeypatch):
     plant = Plant({"x": [(at(1), 5.0), (at(2), "<0.20"), (at(30), 6.0)]})
-    monkeypatch.setattr(lab, "read_timeseries", plant.read)
+    monkeypatch.setattr(timeseries, "_post", plant.post)
     assert lab_samples(plant.acq, ["urn:x"], at(0), at(24)) == {"urn:x": [
         {"time": at(1).isoformat(), "value": 5.0, "below": False}, {"time": at(2).isoformat(), "value": 0.2, "below": True}]}

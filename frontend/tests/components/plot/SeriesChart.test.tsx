@@ -16,7 +16,7 @@ const LINE: Series = {
 }
 // A valve over the same hour, in its 12 buckets of 5 minutes: OFF, then ON from inside bucket 5 (15:25) to inside
 // bucket 8 (15:40), then OFF again. Bucket 5 is 0.4 OFF and 0.6 ON, bucket 8 is 0.2 ON and 0.8 OFF.
-const VALVE: SeriesStates = { names: ['OFF', 'ON'], spans: [[[0, 4, 1], [5, 5, 0.4], [8, 8, 0.8], [9, 11, 1]], [[5, 5, 0.6], [6, 7, 1], [8, 8, 0.2]]], newest: 'OFF', until: '2026-12-15T15:57:00+00:00', cut: null }
+const VALVE: SeriesStates = { names: ['OFF', 'ON'], spans: [[[0, 4, 1], [5, 5, 0.4], [8, 8, 0.8], [9, 11, 1]], [[5, 5, 0.6], [6, 7, 1], [8, 8, 0.2]]], newest: 'OFF', until: '2026-12-15T15:57:00+00:00' }
 const TEXT: Series = { point: 'plant:toc', times: [], values: [], states: VALVE }
 
 describe('SeriesChart', () => {
@@ -341,11 +341,6 @@ describe('SeriesChart', () => {
   it('says nothing more about a stream that has only numbers, or only text', () => {
     show()
     expect(chart().queryByText(/^\+ /)).not.toBeInTheDocument()
-  })
-
-  it('says from when on the states are known, where a stream changes too often to read all of it', () => {
-    show({ series: { ...TEXT, states: { ...VALVE, cut: '2026-12-15T15:10:00+00:00' } } })
-    expect(chart().getByText(/^Too many changes of state to read them all: the ones before \d{4}-\d\d-\d\d \d\d:\d\d are left out\. Zoom in to see them\.$/)).toBeInTheDocument()
   })
 
   it('says that the range has no readings, in place of the drawing', () => {

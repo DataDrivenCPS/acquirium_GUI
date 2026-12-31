@@ -1,7 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
-import acquirium_gui.export as export
+
 import acquirium_gui.server as server
+import acquirium_gui.timeseries as timeseries
 from acquirium_gui.site import EMPTY
 from plant import Plant, at, site, stream
 
@@ -17,7 +18,7 @@ def api(monkeypatch):
     monkeypatch.setattr(server, "acq", plant.acq)
     monkeypatch.setattr(server, "site", PROFILE)
     monkeypatch.setattr(server, "catalog", lambda: STREAMS)
-    monkeypatch.setattr(export, "read_timeseries", plant.read)
+    monkeypatch.setattr(timeseries, "_post", plant.post)
     return TestClient(app=server.app)
 
 # Asserts that the page gets the plant's name, clock, places, parameters and ready-made views

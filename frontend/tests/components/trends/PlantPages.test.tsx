@@ -162,11 +162,10 @@ describe('the pages about the plant', () => {
       expect(page('alarms').getByRole('region', { name: 'About: Flood' })).toBeInTheDocument()
     })
 
-    it('says when the history of an event could not be read to its beginning', async () => {
-      backend({ events: [], notes: [], incomplete: [{ label: 'UF in manual', since: '2026-09-01T06:00:00+00:00' }] })
+    it('says when nothing happened', async () => {
+      backend({ events: [], notes: [] })
       await open('alarms')
-      expect(await screen.findByText(/UF in manual: only known since 2026-09-01 06:00/)).toBeInTheDocument()
-      expect(screen.getByText('Nothing happened in this range.')).toBeInTheDocument()
+      expect(await screen.findByText('Nothing happened in this range.')).toBeInTheDocument()
     })
   })
 

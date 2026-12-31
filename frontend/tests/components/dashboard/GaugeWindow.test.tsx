@@ -79,7 +79,7 @@ describe('GaugeWindow', () => {
   })
 
   it('shows the state the history ends in for a stream of text that the list of streams has no reading for', async () => {
-    const states = { names: ['OFF', 'ON'], spans: [[[0, 1, 1]], [[2, 2, 1]]] as [number, number, number][][], newest: 'ON', until: '2026-12-15T16:03:14+00:00', cut: null }
+    const states = { names: ['OFF', 'ON'], spans: [[[0, 1, 1]], [[2, 2, 1]]] as [number, number, number][][], newest: 'ON', until: '2026-12-15T16:03:14+00:00' }
     mockFetch({
       [SERIES]: (body) => {
         const whole = answer(body as { points: string[] })

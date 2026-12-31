@@ -38,7 +38,7 @@ type AlarmsViewProps = {
 // chosen. The buttons over the list narrow it to some kinds of events.
 function AlarmsView({ span, onSpan, events, chosen, onChoose, onPlot }: AlarmsViewProps) {
   const [kinds, setKinds] = useState<string[]>([]) // the rules whose events are listed; none for all
-  const found = events.state === 'ok' ? events.data : { events: [], notes: [], incomplete: [] }
+  const found = events.state === 'ok' ? events.data : { events: [], notes: [] }
   const reading = span !== null && events.state !== 'error' && !(events.state === 'ok' && events.asked === JSON.stringify(span))
   const all = [...new Map(found.events.map((event) => [event.rule, event])).values()] // one event of each kind
   const picked = kinds.filter((kind) => all.some((event) => event.rule === kind)) // a kind that is not in this range does not hide the others
@@ -64,12 +64,6 @@ function AlarmsView({ span, onSpan, events, chosen, onChoose, onPlot }: AlarmsVi
             </div>
           )}
           {reading && <p className="muted">Looking for what happened…</p>}
-          {!reading &&
-            found.incomplete.map(({ label, since }) => (
-              <p key={label} className="muted">
-                {label}: only known since {shortTime(Date.parse(since))}. Choose a shorter range to see earlier ones.
-              </p>
-            ))}
           {events.state === 'ok' && (
             <DataTable columns={COLUMNS} rows={listed} rowKey={(one) => one.id} empty={reading ? '' : 'Nothing happened in this range.'} selected={(one) => one.id === event?.id} onRowClick={onChoose} />
           )}

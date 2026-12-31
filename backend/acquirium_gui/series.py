@@ -8,7 +8,7 @@ import math
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from .timeseries import TOO_OLD, read_many
+from .timeseries import TOO_OLD, States, read_many, read_states
 
 # The ranges the plot offers by name: how far back each goes from the newest reading
 RANGES = {
@@ -34,9 +34,6 @@ MAX_SERIES = 60
 READERS = 6
 # Bucket boundaries are counted from here (Acquirium's own starting point is a whole number of days later)
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
-# The most changes of state read for one stream; of more, the newest are kept. A valve that opens and closes all
-# year has about 30 000.
-MAX_CHANGES = 100_000
 # The most states of one stream that keep their own name; of more, the ones seen least share the name OTHER
 MAX_STATES = 8
 OTHER = "(other)"
@@ -55,7 +52,7 @@ def bucket_size(length: timedelta) -> timedelta:
 def stream_series(acq: Any, points: list[str], span: str = "day", window: tuple[datetime, datetime] | None = None, spread: bool = False) -> dict:
     """One entry per chosen stream: the start of each bucket of time and the mean of its readings (`times` and
     `values`) and, for its text readings, the states it goes through and the share of each bucket it spends in
-    each (`states`, see _states; None for a stream with no text in the window). Every stream gets the same window, so their charts
+    each (`states`, see _state_line; None for a stream with no text in the window). Every stream gets the same window, so their charts
     line up.
 
     The window is the range named `span` (a key of RANGES) or, when `window` is given, the time between its start
@@ -84,8 +81,9 @@ def stream_series(acq: Any, points: list[str], span: str = "day", window: tuple[
         numbers = pool.submit(_buckets, acq.address, known, start, end, every)
         lows = pool.submit(_buckets, acq.address, known if spread else [], start, end, every, "min")
         highs = pool.submit(_buckets, acq.address, known if spread else [], start, end, every, "max")
-        text = pool.submit(_states, acq.address, known, start, end, every)
-        lines, states = numbers.result(), text.result()
+        text = pool.submit(read_states, acq.address, known, start, end)
+        lines = numbers.result()
+        states = {uri: _state_line(seen, start, every) if seen else None for uri, seen in text.result().items()}
         extremes = {uri: (dict(low), dict(highs.result()[uri])) for uri, low in lows.result().items()}
 
     def ends(uri: str | None) -> dict:
@@ -133,42 +131,16 @@ def _buckets(address: str, uris: list[str], start: datetime, end: datetime, ever
         raise NotImplementedError(TOO_OLD)
     return {uri: [(time, value) for time, value in rows if _is_number(value)] for uri, rows in lines.items()}
 
-def state_name(text: str) -> str:
-    """The state a text reading names. Some equipment adds a detail after a " | " that is different in every
-    reading ("Run | Time Remaining: 00:29:45"); that is not part of the state."""
-    return text.split(" | ")[0].strip()
-
-def _states(address: str, uris: list[str], start: datetime, end: datetime, every: timedelta) -> dict[str, dict | None]:
-    """The states the text readings of each stream go through between start and end, and how much of each bucket
-    the stream spends in each; None for a stream with no text reading there.
-
-    Acquirium is asked for the readings where the text changes, not for every reading. A state is taken to hold
-    from its change to the next one, and the last state until the stream's newest text reading. The changes do
-    not tell where a stream was silent in between, so a state is also counted across such a gap.
+def _state_line(seen: States, start: datetime, every: timedelta) -> dict:
+    """The states one stream goes through, and how much of each bucket it spends in each.
 
     `names` has the states in alphabetical order and `spans`, for each of them, runs of buckets with the share
     of their time the stream is in that state: [first, last, share], with bucket numbers counted from `start`,
     ends included, and a share from just above 0 to 1. A valve that is ON for one minute of a 5-minute bucket has
     0.2 of that bucket as ON and 0.8 as OFF. The shares are of the part of a bucket the stream has readings for,
     so in every bucket with a state they add up to 1. `newest` is the state of the newest reading and `until`
-    its time. `cut` is None or, for a stream with more than MAX_CHANGES changes, the time of the oldest change
-    kept: before it the states are not known."""
-    window = {"start": start.isoformat(), "end": end.isoformat(), "value_mode": "text", "order": "desc"}
-    newest = read_many(address, uris, limit=1, **window)
-    # The newest first, and one more than is kept: that one tells whether there are more
-    changes = read_many(address, [uri for uri in uris if newest[uri]], changes_only=True, limit=MAX_CHANGES + 1, **window)
-    return {uri: _state_line(newest[uri][0], changes[uri], start, every) if newest[uri] else None for uri in uris}
-
-def _state_line(newest: tuple[datetime, Any], changes: list[tuple[datetime, Any]], start: datetime, every: timedelta) -> dict:
-    """What _states says of one stream, from its newest text reading and its changes, newest first."""
-    until, newest_text = newest
-    # No two changes in a row have the same text. An Acquirium that does not know `reduce` can ignore it and
-    # answer with every reading, where most do.
-    if any(text == after for (_, text), (_, after) in zip(changes, changes[1:])):
-        raise NotImplementedError(TOO_OLD)
-    cut = changes[MAX_CHANGES - 1][0] if len(changes) > MAX_CHANGES else None
-    changes = changes[:MAX_CHANGES][::-1]  # oldest first
-    held = _folded(_seconds_held(changes, until, start, every))
+    its time."""
+    held = _folded(_seconds_held(seen.changes, seen.until, start, every))
     known: dict[int, float] = {}  # for each bucket, the seconds of it the stream is in any state
     for buckets in held.values():
         for bucket, seconds in buckets.items():
@@ -177,20 +149,18 @@ def _state_line(newest: tuple[datetime, Any], changes: list[tuple[datetime, Any]
     return {
         "names": names,
         "spans": [_spans(held[name], known) for name in names],
-        "newest": state_name(str(newest_text)),
-        "until": until.isoformat(),
-        "cut": cut.isoformat() if cut else None,
+        "newest": seen.changes[-1][1],
+        "until": seen.until.isoformat(),
     }
 
-def _seconds_held(changes: list[tuple[datetime, Any]], until: datetime, start: datetime, every: timedelta) -> dict[str, dict[int, float]]:
+def _seconds_held(changes: list[tuple[datetime, str]], until: datetime, start: datetime, every: timedelta) -> dict[str, dict[int, float]]:
     """For each state, the seconds the stream is in it in each bucket (by bucket number, counted from `start`).
-    `changes` are the readings where the text changes, oldest first; each state holds until the next change, and
-    the last one until `until`."""
+    Each state of `changes` holds until the next one, and the last one until `until`."""
     size = every.total_seconds()
     moments = [(time - start).total_seconds() for time, _ in changes] + [(until - start).total_seconds()]
     held: dict[str, dict[int, float]] = {}
-    for (_, text), begin, finish in zip(changes, moments, moments[1:]):
-        buckets = held.setdefault(state_name(str(text)), {})
+    for (_, name), begin, finish in zip(changes, moments, moments[1:]):
+        buckets = held.setdefault(name, {})
         finish = max(finish, begin + TICK.total_seconds())  # the newest reading is in its state for a moment at least
         bucket = int(begin // size)
         while begin < finish:  # bucket by bucket, from where the state begins to where it ends

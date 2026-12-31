@@ -1,6 +1,7 @@
 from datetime import timedelta
 import pytest
 import acquirium_gui.events as events
+import acquirium_gui.timeseries as timeseries
 from acquirium_gui.events import event_context, find_events, merged, overlap, recording_gaps, without
 from plant import Plant, at, every_minute, site, stream
 
@@ -11,7 +12,7 @@ def plant(monkeypatch):
     """Makes a plant from its readings and lets events.py read it."""
     def make(**readings):
         made = Plant(readings)
-        monkeypatch.setattr(events, "read_timeseries", made.read)
+        monkeypatch.setattr(timeseries, "_post", made.post)
         return made
     return make
 
@@ -79,16 +80,13 @@ def test_no_gap_after_the_newest_reading(plant):
     made = plant(beat=every_minute(0, 3, 1.0))
     assert recording_gaps(made.acq.address, "urn:beat", at(0), at(24), HOUR / 2) == []
 
-# Asserts that a signal that changes with every reading is read in parts, and that one with more changes than all the
-# parts hold says since when its events are known
+# Asserts that a state is found in a signal that changes with every reading
 @pytest.mark.fast
-@pytest.mark.parametrize("parts, found, incomplete", [(9, 1, []), (1, 0, [{"label": "Rule", "since": at(50 / 60).isoformat()}])])
-def test_many_changes(plant, monkeypatch, parts, found, incomplete):
-    monkeypatch.setattr(events, "MAX_CHANGES", 10)
-    monkeypatch.setattr(events, "MAX_PARTS", parts)
+def test_many_changes(plant, monkeypatch):
+    monkeypatch.setattr(timeseries, "MAX_CHANGES", 10)
     made = plant(state=every_minute(0, 0.25, "Manual") + every_minute(0.25, 1, lambda hour: f"Run | {hour}"))
-    at_all, answer = spans(made, site(rules=[rule({"signal": "state", "state": ["Manual"]})]), ["state"])
-    assert (len(at_all), answer["incomplete"]) == (found, incomplete)
+    found, _ = spans(made, site(rules=[rule({"signal": "state", "state": ["Manual"]})]), ["state"])
+    assert found == [("r", at(0).isoformat(), at(0.25).isoformat())]
 
 # Asserts that an event carries the notes around it, first the ones that use the words of its rule
 @pytest.mark.fast

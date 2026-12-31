@@ -239,7 +239,7 @@ describe('PlotWindow', () => {
     mockFetch({
       [SERIES]: (body) => {
         const { series, ...rest } = answer(body as { points: string[] })
-        const states = { names: ['OFF', 'ON'], spans: [[[0, 288, 1]], [[100, 102, 1]]], newest: 'OFF', until: END, cut: null }
+        const states = { names: ['OFF', 'ON'], spans: [[[0, 288, 1]], [[100, 102, 1]]], newest: 'OFF', until: END }
         return { body: { ...rest, series: series.map((line) => (line.point === 'plant:toc' ? { ...line, times: [], values: [], states } : line)) } }
       },
     })
@@ -256,7 +256,7 @@ describe('PlotWindow', () => {
     mockFetch({
       [SERIES]: (body) => {
         const { series, ...rest } = answer(body as { points: string[] })
-        const states = { names: ['Manual Control', 'Run'], spans: [[[0, 288, 1]], [[100, 102, 1]]], newest: 'Run', until: END, cut: null }
+        const states = { names: ['Manual Control', 'Run'], spans: [[[0, 288, 1]], [[100, 102, 1]]], newest: 'Run', until: END }
         return { body: { ...rest, series: series.map((line) => (line.point === 'plant:toc' ? { ...line, times: [], values: [], states } : line)) } }
       },
     })

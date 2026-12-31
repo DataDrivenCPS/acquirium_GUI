@@ -13,7 +13,7 @@ User guides are in the app's **Documentation** tab and the [Wiki](https://github
 - [Python](https://www.python.org/downloads/) 3.12, 3.13, or 3.14
 - To develop or build: [Node.js](https://nodejs.org) 20.19+ or 22.12+ and [uv](https://docs.astral.sh/uv/getting-started/installation/)
 
-The backend installs [Acquirium](https://github.com/DataDrivenCPS/acquirium) 0.4.1 or newer.
+The backend installs [Acquirium](https://github.com/DataDrivenCPS/acquirium). It needs a version with `reduce` in `POST /timeseries`, which no release has yet, so `backend/pyproject.toml` takes it from a branch. The Acquirium server it connects to needs the same.
 
 ## Run a dev build
 

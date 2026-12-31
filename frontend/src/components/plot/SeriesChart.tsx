@@ -226,11 +226,6 @@ function SeriesChart({ title, detail, unit, series, period, width, left = LEFT, 
           onKeyDown={step}
         />
       )}
-      {text?.cut && (
-        <p className="muted chart-note">
-          Too many changes of state to read them all: the ones before {stamp(Date.parse(text.cut))} are left out. Zoom in to see them.
-        </p>
-      )}
     </figure>
   )
 }

@@ -6,7 +6,8 @@ import pyarrow as pa
 import pyarrow.ipc as ipc
 import pytest
 import acquirium_gui.timeseries as timeseries
-from acquirium_gui.timeseries import AcquiriumError, read_many, read_timeseries
+from acquirium_gui.timeseries import AcquiriumError, States, read_many, read_states, read_timeseries, state_name
+from plant import Plant, at, every_minute
 
 ADDRESS = "http://127.0.0.1:9999"
 T0 = datetime(2026, 12, 15, 15, 55, tzinfo=timezone.utc)
@@ -78,3 +79,34 @@ def test_refusals(monkeypatch, code, body, error, reason):
     monkeypatch.setattr(timeseries, "urlopen", refuse)
     with pytest.raises(error, match=reason):
         read_timeseries(ADDRESS, "urn:a")
+
+@pytest.mark.fast
+def test_state_name():
+    assert [state_name(text) for text in ("Run | Time Remaining: 00:29:45", "Run", " OFF ")] == ["Run", "Run", "OFF"]
+
+@pytest.fixture
+def plant(monkeypatch):
+    def make(**readings):
+        made = Plant(readings)
+        monkeypatch.setattr(timeseries, "_post", made.post)
+        return made
+    return make
+
+# Asserts that a state begins at its first reading, that a detail that is new in every reading does not make a new state, and that a stream without text has none
+@pytest.mark.fast
+def test_states(plant):
+    plant(pump=[(at(1), "OFF"), (at(2), "Run | 0:10"), (at(3), "Run | 0:05"), (at(4), "OFF"), (at(5), "OFF")], flow=every_minute(0, 5, 1.0))
+    assert read_states(ADDRESS, ["urn:pump", "urn:flow"], at(0), at(24)) == {
+        "urn:pump": States([(at(1), "OFF"), (at(2), "Run"), (at(4), "OFF")], at(5)), "urn:flow": None}
+
+# Asserts that a stream that changes with every reading is read at regular steps over the whole stretch of time, and that the others still change by change.
+# Fixes: only its newest changes were read, so a year of a unit with a countdown in its state had eight months missing
+@pytest.mark.fast
+def test_states_of_a_restless_stream(plant, monkeypatch):
+    monkeypatch.setattr(timeseries, "MAX_CHANGES", 10)
+    monkeypatch.setattr(timeseries, "MAX_STEPS", 24 * 12)
+    made = plant(unit=every_minute(0, 1, "Manual") + every_minute(1, 24, lambda hour: f"Run | {hour}"), valve=[(at(0.501), "ON")])
+    seen = read_states(ADDRESS, ["urn:unit", "urn:valve"], at(0.03), at(24))
+    assert seen == {"urn:unit": States([(at(0.03), "Manual"), (at(1), "Run")], at(24) - timedelta(minutes=1)), "urn:valve": States([(at(0.501), "ON")], at(0.501))}
+    assert made.requests[-1]["uris"] == ["urn:unit"] and made.requests[-1]["reduce"] == {"kind": "resample", "every": "300s", "agg": "last", "label": "left"}
+    assert all(request.get("limit", 0) <= 11 for request in made.requests)

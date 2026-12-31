@@ -46,7 +46,7 @@ export const OUTAGE: PlantEvent = {
   related: [],
   notes: [{ time: '2026-09-01T12:00:00+00:00', text: 'power was out this morning', match: true }],
 }
-export const EVENTS: EventsResponse = { events: [OUTAGE], notes: [{ time: '2026-09-01T12:00:00+00:00', text: 'power was out this morning' }], incomplete: [] }
+export const EVENTS: EventsResponse = { events: [OUTAGE], notes: [{ time: '2026-09-01T12:00:00+00:00', text: 'power was out this morning' }] }
 
 export const labRow = (fields: Partial<LabCheckRow>): LabCheckRow => ({
   location: 'influent', parameter: 'toc', lab_point: 'lab-toc', lab_label: 'Influent TOC (lab)', sensor_point: 'INF-TOC', sensor_label: 'Influent TOC',

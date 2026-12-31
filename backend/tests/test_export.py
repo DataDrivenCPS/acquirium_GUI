@@ -3,12 +3,13 @@ import io
 from datetime import timedelta
 import pytest
 import acquirium_gui.export as export
+import acquirium_gui.timeseries as timeseries
 from acquirium_gui.export import csv_rows, heading, raw_chunk
 from plant import Plant, at, every_minute, stream
 
 def table(monkeypatch, readings, streams, hours, every=None, zone=None):
     plant = Plant(readings)
-    monkeypatch.setattr(export, "read_timeseries", plant.read)
+    monkeypatch.setattr(timeseries, "_post", plant.post)
     return list(csv.reader(io.StringIO("".join(csv_rows(plant.acq, streams, at(0), at(hours), every, zone)))))
 
 @pytest.mark.fast

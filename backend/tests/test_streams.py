@@ -160,7 +160,7 @@ def test_live_streams_query_shape():
     assert [query.calls for query in acq.queries] == [
         [("measurement", {"alias": "point"}),
          ("include", ("quantity_kind", "unit", "data_source", "substance", "is_disconnected")),
-         ("dataframe", {"shape": "narrow", "limit": 1, "order": "desc", "cast_value": "float"})],
+         ("dataframe", {"shape": "narrow", "limit": 1, "order": "desc", "cast_value": "float", "value_mode": "typed"})],
         [("measurement", {"alias": "point"}),
          ("context", {"alias": "host"}),
          ("include", ("label", "type", "process"))],
@@ -199,6 +199,15 @@ def test_live_streams_without_readings_fetches_none():
     assert all(name != "dataframe" for query in acq.queries for name, _ in query.calls)
     assert quick == {point: {**stream, "latest_time": None, "latest_value": None} for point, stream in full.items()}
     assert full["ns1:cpu_percent"]["latest_value"] == 15.5  # the full list does have readings
+
+# Asserts that a point whose column was renamed, which has a newest reading under each name, shows the later one
+@pytest.mark.fast
+def test_live_streams_of_a_renamed_column_shows_its_latest_name():
+    latest = pl.DataFrame({
+        "property_id": ["ns1:pump_state"] * 2, "time": [T1, T1.replace(year=2023)],
+        "value_numeric": [None, 7.0], "value_text": ["running", None],
+    })
+    assert by_point(live_streams(FakeAcquirium(METADATA, latest)))["ns1:pump_state"]["latest_value"] == "running"
 
 # Asserts that a stream is filed under one host: the equipment rather than its connection point, with the WaTr
 # class rather than the S223 class the same equipment also has

@@ -123,7 +123,7 @@ describe('shortTime', () => {
 
 // A valve over 12 buckets: OFF, then ON from bucket 5 to bucket 8, then OFF again. The state changes inside buckets
 // 5 and 8, which the two states therefore share: bucket 5 is 0.4 OFF and 0.6 ON, bucket 8 is 0.2 ON and 0.8 OFF.
-const VALVE: SeriesStates = { names: ['OFF', 'ON'], spans: [[[0, 4, 1], [5, 5, 0.4], [8, 8, 0.8], [9, 11, 1]], [[5, 5, 0.6], [6, 7, 1], [8, 8, 0.2]]], newest: 'OFF', until: '2026-12-15T15:57:00+00:00', cut: null }
+const VALVE: SeriesStates = { names: ['OFF', 'ON'], spans: [[[0, 4, 1], [5, 5, 0.4], [8, 8, 0.8], [9, 11, 1]], [[5, 5, 0.6], [6, 7, 1], [8, 8, 0.2]]], newest: 'OFF', until: '2026-12-15T15:57:00+00:00' }
 
 describe('stateBuckets', () => {
   it('counts the buckets that have a state, each once however many states it has', () => {

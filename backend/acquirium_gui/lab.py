@@ -15,9 +15,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from .events import overlap, state_spans
-from .series import MAX_CHANGES, READERS
+from .series import READERS
 from .site import Lab, LabPlace, Multiplexer, Signal, Signals, Site, full_label, lab_name, load_site
-from .timeseries import read_timeseries
+from .timeseries import read_many, read_states
 
 # How many streams are declared in one request: Acquirium refuses a graph update that is much longer
 REGISTER_AT_ONCE = 8
@@ -118,14 +118,12 @@ def _lab(site: Site) -> Lab:
 def lab_samples(acq: Any, points: list[str], start: datetime, end: datetime) -> dict[str, list[dict]]:
     """The results of lab streams between start and end, each on its own (a plot of sensors has means of buckets):
     {point: [{time, value, below}]}. `below` says that the result is under the detection limit, which is then the value."""
-    def read(point: str) -> list[dict]:
-        window = {"uri": acq.client.node_uri(point), "start": start.isoformat(), "end": end.isoformat()}
-        found = [(time, value, False) for time, value in read_timeseries(acq.address, value_mode="numeric", **window) if value is not None]
-        found += [(time, detection_limit(text), True) for time, text in read_timeseries(acq.address, value_mode="text", **window)
-                  if detection_limit(text) is not None]
-        return [{"time": time.isoformat(), "value": value, "below": below} for time, value, below in sorted(found)]
-    with ThreadPoolExecutor(READERS) as pool:
-        return dict(zip(points, pool.map(read, points)))
+    uris = {point: acq.client.node_uri(point) for point in points}
+    found = read_many(acq.address, list(uris.values()), start=start.isoformat(), end=end.isoformat(), value_mode="typed")
+    def sample(time: datetime, value: Any) -> dict:
+        below = isinstance(value, str)
+        return {"time": time.isoformat(), "value": detection_limit(value) if below else value, "below": below}
+    return {point: [one for one in (sample(*row) for row in found[uri]) if one["value"] is not None] for point, uri in uris.items()}
 
 # ---------- sensor against lab ----------
 
@@ -151,17 +149,16 @@ def lab_check(acq: Any, site: Site, streams: list[dict], start: datetime, end: d
     samples = lab_samples(acq, sorted({result["point"] for result, _, _ in pairs}), start, end)
     pairs = [pair for pair in pairs if samples[pair[0]["point"]]]
     sensors = {sensor["point"]: acq.client.node_uri(sensor["point"]) for _, sensor, _ in pairs}
-    valves = [(multiplexer, valve) for multiplexer in lab.multiplexers for valve in multiplexer.valves if signals.uri(valve)]
     with ThreadPoolExecutor(READERS) as pool:
-        # one read of the whole stretch for each sensor is far quicker than one for each sample
-        read = dict(zip(sensors, pool.map(lambda uri: _levels(acq.address, uri, first, last), sensors.values())))
-        turns = list(pool.map(lambda pair: _open(acq.address, signals.uri(pair[1]), max(first, _since(pair[0].since)), last), valves))
+        # one read of the whole stretch is far quicker than one for each sample
+        levels_read = pool.submit(_levels, acq.address, list(sensors.values()), first, last)
+        turns = list(pool.map(lambda multiplexer: open_valves(acq.address, signals, multiplexer, first, last), lab.multiplexers))
+        read = levels_read.result()
 
     rows: dict[tuple[str, str], dict] = {}
     for result, sensor, multiplexer in pairs:
-        let_through = None if multiplexer is None else sorted(
-            span for (owner, valve), spans in zip(valves, turns)
-            if owner is multiplexer and multiplexer.valves[valve] == result["location"] for span in spans)
+        let_through = None if multiplexer is None else next(
+            spans[result["location"]] for owner, spans in zip(lab.multiplexers, turns) if owner is multiplexer)
         for sample in samples[result["point"]]:
             time = datetime.fromisoformat(sample["time"])
             spans = [(time - around, time + around)]
@@ -169,7 +166,7 @@ def lab_check(acq: Any, site: Site, streams: list[dict], start: datetime, end: d
                 if not any(a <= time < b for a, b in let_through):
                     continue  # the analyzer was on another place when the sample was taken
                 spans = overlap(spans, let_through)
-            levels = [level for at, level in read[sensor["point"]].items() if any(a <= at < b for a, b in spans)]
+            levels = [level for at, level in read[sensors[sensor["point"]]].items() if any(a <= at < b for a, b in spans)]
             row = _judged(lab, result, sensor, sample, levels)
             rows.setdefault((result["point"], sample["time"]), row)  # the first sensor of the place that has an answer
     ordered = sorted(rows.values(), key=lambda row: (row["lab_label"], row["time"]))
@@ -178,12 +175,17 @@ def lab_check(acq: Any, site: Site, streams: list[dict], start: datetime, end: d
 # The buckets a sensor is read in to be compared with the lab
 LEVEL_SECONDS = 300
 
-def _levels(address: str, uri: str, start: datetime, end: datetime) -> dict[datetime, tuple[float, float, float]]:
-    """The mean, lowest and highest reading of a sensor in each 5 minutes, by the start of those."""
-    window = {"uri": uri, "start": start.isoformat(), "end": end.isoformat(), "every": f"{LEVEL_SECONDS}s"}
-    means, lows, highs = (dict(read_timeseries(address, aggregate=aggregate, **window)) for aggregate in ("mean", "min", "max"))
-    return {time: (mean, lows[time], highs[time]) for time, mean in means.items()
-            if mean is not None and lows.get(time) is not None and highs.get(time) is not None}
+def _levels(address: str, uris: list[str], start: datetime, end: datetime) -> dict[str, dict[datetime, tuple[float, float, float]]]:
+    """The mean, lowest and highest reading of each sensor in each 5 minutes, by URI and by the start of those."""
+    window = {"start": start.isoformat(), "end": end.isoformat(), "every": f"{LEVEL_SECONDS}s"}
+    with ThreadPoolExecutor(READERS) as pool:
+        means, lows, highs = pool.map(lambda aggregate: read_many(address, uris, aggregate=aggregate, **window), ("mean", "min", "max"))
+    found = {}
+    for uri in uris:
+        low, high = dict(lows[uri]), dict(highs[uri])
+        found[uri] = {time: (mean, low[time], high[time]) for time, mean in means[uri]
+                      if mean is not None and low.get(time) is not None and high.get(time) is not None}
+    return found
 
 def _judged(lab: Lab, result: dict, sensor: dict, sample: dict, levels: list[tuple[float, float, float]]) -> dict:
     """One lab result beside its sensor. off_percent is how far the sensor was above (or, below 0, under) the lab."""
@@ -212,14 +214,16 @@ def _sensors(site: Site, streams: list[dict], result: dict) -> list[dict]:
 def _since(text: str) -> datetime:
     return datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
 
-def _open(address: str, uri: str, start: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
-    """When a valve was ON between start and end."""
-    if start >= end:
-        return []
-    window = {"uri": uri, "start": start.isoformat(), "end": end.isoformat(), "value_mode": "text"}
-    newest = read_timeseries(address, limit=1, order="desc", **window)
-    changes = read_timeseries(address, changes_only=True, limit=MAX_CHANGES, order="desc", **window)
-    return state_spans(changes[::-1], newest[0][0], ["ON"]) if newest else []
+def open_valves(address: str, signals: Signals, multiplexer: Multiplexer, start: datetime, end: datetime) -> dict[str, list[tuple[datetime, datetime]]]:
+    """When a shared analyzer was on each of its places between start and end: while a valve of that place was ON, and
+    not before the time from which the valves mean what the profile says."""
+    places: dict[str, list[tuple[datetime, datetime]]] = {location: [] for location in multiplexer.valves.values()}
+    start = max(start, _since(multiplexer.since))
+    valves = {signals.uri(valve): location for valve, location in multiplexer.valves.items() if signals.uri(valve)}
+    if start < end:
+        for uri, seen in read_states(address, list(valves), start, end).items():
+            places[valves[uri]] += state_spans(seen, ["ON"])
+    return {location: sorted(spans) for location, spans in places.items()}
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m acquirium_gui.lab", description="Import a workbook of lab results into Acquirium")

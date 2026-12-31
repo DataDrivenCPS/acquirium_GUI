@@ -79,9 +79,8 @@ export type SeriesRange = 'day' | 'week' | 'month' | 'year'
 // the share of their time the stream is in that state. A run is [first, last, share]: bucket numbers counted from
 // the start of the answer in steps of every_seconds, ends included, and a share from just above 0 to 1. A valve
 // that is ON for one minute of a 5-minute bucket has 0.2 of that bucket as ON and 0.8 as OFF.
-// newest is the state of the newest reading and until its time (ISO 8601). cut is null or, for a stream that
-// changes too often to read all of it, the time before which its states are not known.
-export type SeriesStates = { names: string[]; spans: [first: number, last: number, share: number][][]; newest: string; until: string; cut: string | null }
+// newest is the state of the newest reading and until its time (ISO 8601).
+export type SeriesStates = { names: string[]; spans: [first: number, last: number, share: number][][]; newest: string; until: string }
 
 // The history of one stream, as the backend summarizes it: the start of each bucket of time that has numbers
 // (ISO 8601, in order) and the mean of them; a bucket with no number is left out. states is about its text
@@ -141,8 +140,7 @@ export type PlantEvent = {
   notes: (OperatorNote & { match: boolean })[]
 }
 // POST /api/events answers this for { start, end }
-// incomplete: kinds of events whose signal changed too often to read all of it, and since when they are known
-export type EventsResponse = { events: PlantEvent[]; notes: OperatorNote[]; incomplete: { label: string; since: string }[] }
+export type EventsResponse = { events: PlantEvent[]; notes: OperatorNote[] }
 
 type Level = number | string | null
 // POST /api/events/context for { rule, start, end }: what the signals that matter read around the event

@@ -35,6 +35,11 @@ dependencies = [
 [project.scripts]
 acquirium-gui = "acquirium_gui.__main__:main"
 
+# The GUI needs Acquirium's `reduce` reads, which are not in a release yet: 0.4.1 on PyPI does not have them. Take
+# this table out, and raise the version above, once they are.
+[tool.uv.sources]
+acquirium = { git = "https://github.com/DataDrivenCPS/acquirium", branch = "verbose-insert-timers" }
+
 [project.optional-dependencies]
 # Dependencies specifically for open-source contributors/testing
 dev = [

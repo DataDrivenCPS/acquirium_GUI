@@ -95,7 +95,7 @@ Paths are shown without the `/api` prefix (`GET /api/streams`, and so on). Each 
 | `PUT /settings` | saves new settings and applies them to the next request (422 when out of range) |
 | `POST /settings/reset` | puts every setting back to its default |
 | `GET /streams` | every stream with its newest reading, the class of its property and where it sits (host, host type, processes, position along the flow). `?readings=false` skips the readings, the slow part on a large plant, and answers with none for every stream |
-| `POST /streams/series` | the history of chosen streams for the plot: one mean value per bucket of time and, for text readings, the states and the share of each bucket spent in each, over one window for all of them. The window is a named range that ends at their newest reading (`{points, range}`, range `day`, `week`, `month` or `year`) or a start and an end with their time zone (`{points, start, end}`); the bucket size is picked to cut it into about 300 buckets. A 400 with the reason for a window that cannot be plotted, a 501 when Acquirium cannot bucket readings or read only the changes of text (0.4.1 and older). With `spread: true` also the lowest and highest reading of each bucket, and lab results one by one |
+| `POST /streams/series` | the history of chosen streams for the plot: one mean value per bucket of time and, for text readings, the states and the share of each bucket spent in each, over one window for all of them. The window is a named range that ends at their newest reading (`{points, range}`, range `day`, `week`, `month` or `year`) or a start and an end with their time zone (`{points, start, end}`); the bucket size is picked to cut it into about 300 buckets. A 400 with the reason for a window that cannot be plotted, a 501 when Acquirium cannot reduce readings (0.4.1 and older), a 502 with the reason when it refuses. With `spread: true` also the lowest and highest reading of each bucket, and lab results one by one |
 | `GET /streams/export` | the readings of chosen streams as a CSV file (`?point=&point=&start=&end=`, and `every=` seconds for means), written as it is read |
 | `GET /site` | the plant's name and clock, the places and parameters to pick by, and the ready-made views |
 | `POST /events` | what happened between `start` and `end`: when a rule was on, when nothing was recorded, the operator notes, and which rules could only be checked from some time on |
@@ -137,7 +137,8 @@ acquirium_gui/
   settings.py        the Settings model, load/save of settings.json, get()/use() for the values in force
   streams.py         live_streams(acq), has_streams(acq)
   flow.py            read_flow(acq): which unit feeds which, each unit's distance from the inlet, the process a place comes after
-  series.py          stream_series(acq, points, span, window): Acquirium's GET /timeseries with `every` (bucketed means per stream) and with `changes_only` (the states of its text readings); its 0.4.1 client has no call for either. bucket_size(length) picks the buckets
+  series.py          stream_series(acq, points, span, window): what the plot shows, bucketed means per stream and the states of its text readings. bucket_size(length) picks the buckets
+  timeseries.py      read_many(address, uris, ...): Acquirium's POST /timeseries with `reduce`, for buckets, for changes only, or for readings as they are; every read over time goes through it
   site.py            the site profile: load_site(path), named(acq, site, streams) gives streams their operator labels, places and parameters
   events.py          find_events(...): rules -> spans of time -> events with their notes; event_context(...)
   notes.py           read_notes(site), shutdown_reasons(site): the operators' text files

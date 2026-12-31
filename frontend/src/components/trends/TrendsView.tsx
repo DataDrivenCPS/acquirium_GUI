@@ -42,7 +42,7 @@ function TrendsView({ site, streams: result, picked, onPick, opening, onView, on
     [onSpan],
   )
   const events = useDebouncedPost<EventsResponse>('/api/events', site.events ? period : null)
-  const found = events.state === 'ok' ? events.data : { events: [], notes: [], incomplete: [] }
+  const found = events.state === 'ok' ? events.data : { events: [], notes: [] }
   const chosen = looked !== null && 'rule' in looked ? looked.id : null
 
   const streams = result.state === 'ok' ? result.data.streams : []

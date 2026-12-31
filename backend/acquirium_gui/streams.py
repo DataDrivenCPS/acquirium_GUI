@@ -28,10 +28,12 @@ def live_streams(acq: Any, readings: bool = True) -> list[dict]:
 
     newest = {}  # the newest reading of each stream, by point
     if readings:
-        # limit=1 + order="desc" fetches only the newest row of each stream; cast_value="float" puts numeric
-        # readings in value_numeric (dataframe() defaults to "str", which leaves them uncast)
-        frame = query.dataframe(shape="narrow", limit=1, order="desc", cast_value="float")
-        newest = {row["property_id"]: row for row in frame.to_dicts()}
+        # limit=1 + order="desc" fetches only the newest row of each stream; "typed" reads numbers and text alike.
+        # Fixes: the default reads only the numbers of a stream that is not declared as text, so a valve showed a
+        # number from years ago instead of ON.
+        frame = query.dataframe(shape="narrow", limit=1, order="desc", cast_value="float", value_mode="typed")
+        # A point has a row for each stream it was ever recorded under (a renamed column): the newest one counts
+        newest = {row["property_id"]: row for row in sorted(frame.to_dicts(), key=lambda row: row["time"])}
     places = _places(acq)
     property_types = _property_types(acq)
 

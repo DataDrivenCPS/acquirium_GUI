@@ -3,7 +3,9 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 import pytest
 import acquirium_gui.series as series
-from acquirium_gui.series import MAX_BUCKETS, MAX_CHANGES, RANGES, RangeError, bucket_size, stream_series
+import acquirium_gui.timeseries as reading
+from acquirium_gui.series import MAX_BUCKETS, RANGES, RangeError, bucket_size, stream_series
+from acquirium_gui.timeseries import MAX_CHANGES
 
 ADDRESS = "http://127.0.0.1:9999"
 # The newest reading of the plant, and the bucket boundaries around it
@@ -48,7 +50,7 @@ class FakeTimeseries:
         if params.get("value_mode") == "text":
             changes = self.texts.get(uri, [])
             if "changes_only" in params:
-                return changes[::-1][:params["limit"]]  # newest first, as these requests ask
+                return changes[:params["limit"]]
             return [self.text_newest.get(uri, changes[-1])] if changes else []
         if "every" not in params:  # the request for the newest reading
             return [(self.newest[uri], 1.0)] if uri in self.newest else []
@@ -69,6 +71,7 @@ def timeseries(monkeypatch):
     def install(newest, buckets=None, texts=None, text_newest=None):
         fake = FakeTimeseries(newest, buckets or {}, texts or {}, text_newest or {})
         monkeypatch.setattr(series, "read_many", fake)
+        monkeypatch.setattr(reading, "read_many", fake)  # the one read_states uses
         return fake
     return install
 
@@ -207,7 +210,7 @@ def test_series_lists_the_states_of_a_text_stream(timeseries):
         # Bucket 234 is 19:30 to 19:35: ON for 1 minute (0.2), OFF for 4 (0.8). Everywhere else one state has the
         # whole bucket; that includes the first and the last bucket, where the share is of the part with readings.
         "spans": [[[0, 215, 1.0], [216, 216, 0.4], [234, 234, 0.8], [235, 288, 1.0]], [[216, 216, 0.6], [217, 233, 1.0], [234, 234, 0.2]]],
-        "newest": "OFF", "until": "2026-12-15T16:03:14+00:00", "cut": None,
+        "newest": "OFF", "until": "2026-12-15T16:03:14+00:00",
     }
     for bucket in (216, 234):  # the shares of a bucket add up to the whole of it
         assert sum(share for spans in line["states"]["spans"] for first, last, share in spans if first <= bucket <= last) == pytest.approx(1)
@@ -218,8 +221,8 @@ def test_series_lists_the_states_of_a_text_stream(timeseries):
 def test_series_asks_acquirium_for_the_changes_of_text(timeseries):
     fake = timeseries({"urn:plant/a": NEWEST, "urn:plant/b": NEWEST}, texts={"urn:plant/a": [(into_day(1), "ON")]})
     stream_series(ACQ, ["ns1:a", "ns1:b"], "day")
-    window = {"start": "2026-12-14T16:00:00+00:00", "end": "2026-12-15T16:03:14+00:00", "value_mode": "text", "order": "desc"}
-    assert fake.text_calls() == [{"uris": ["urn:plant/a", "urn:plant/b"], **window, "limit": 1},
+    window = {"start": "2026-12-14T16:00:00+00:00", "end": "2026-12-15T16:03:14+00:00", "value_mode": "text"}
+    assert fake.text_calls() == [{"uris": ["urn:plant/a", "urn:plant/b"], **window, "order": "desc", "limit": 1},
                                  {"uris": ["urn:plant/a"], **window, "changes_only": True, "limit": MAX_CHANGES + 1}]
 
 # Asserts that the last state holds until the stream's newest text reading and no further: a stream that went silent is not drawn on to the end of the window
@@ -249,17 +252,6 @@ def test_series_refuses_an_acquirium_that_does_not_read_changes(timeseries):
     with pytest.raises(NotImplementedError, match="newer than 0.4.1"):
         stream_series(ACQ, ["ns1:a"], "day")
 
-# Asserts that of more changes than are read the newest are kept, and the answer says from when on the states are known
-@pytest.mark.fast
-def test_series_keeps_the_newest_of_too_many_changes(timeseries, monkeypatch):
-    monkeypatch.setattr(series, "MAX_CHANGES", 2)
-    changes = [(into_day(1), "OFF"), (into_day(2), "ON"), (into_day(3), "OFF"), (into_day(4), "ON")]
-    fake = timeseries({"urn:plant/a": NEWEST}, texts={"urn:plant/a": changes})
-    [line] = stream_series(ACQ, ["ns1:a"], "day")["series"]
-    assert line["states"]["cut"] == "2026-12-14T19:00:00+00:00"
-    assert (line["states"]["names"], line["states"]["spans"]) == (["OFF", "ON"], [[[36, 47, 1.0]], [[48, 48, 1.0]]])
-    assert max(call["limit"] for call in fake.text_calls()) == 3  # one more than is kept, to tell whether there are more
-
 # Asserts that of more states than a chart has room for, the ones the stream is in the longest keep their name and the rest share one
 @pytest.mark.fast
 def test_series_folds_the_rarest_of_too_many_states(timeseries, monkeypatch):
@@ -274,6 +266,7 @@ def test_series_folds_the_rarest_of_too_many_states(timeseries, monkeypatch):
 @pytest.mark.fast
 def test_series_spread(monkeypatch):
     rows = {"mean": 2.0, "min": 1.0, "max": 4.0}
-    monkeypatch.setattr(series, "read_many", lambda address, uris, **params: {uri: [(T0, rows[params["aggregate"]])] if "every" in params else [] for uri in uris})
+    for module in (series, reading):
+        monkeypatch.setattr(module, "read_many", lambda address, uris, **params: {uri: [(T0, rows[params["aggregate"]])] if "every" in params else [] for uri in uris})
     [line] = stream_series(ACQ, ["ns1:a"], window=(T0, T1), spread=True)["series"]
     assert (line["values"], line["lows"], line["highs"]) == ([2.0], [1.0], [4.0])

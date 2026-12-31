@@ -9,17 +9,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from .notes import read_notes, reason_at, shutdown_reasons
-from .series import MAX_CHANGES, READERS, state_name
+from .series import READERS
 from .site import Condition, Rule, Signals, Site
-from .timeseries import read_timeseries
+from .timeseries import States, read_many, read_states, read_timeseries
 
 Span = tuple[datetime, datetime]
 
 # The buckets a numeric condition is checked in, by how long the window is: (up to this long, seconds)
 CHECK_SECONDS = ((timedelta(days=7), 60), (timedelta(days=62), 300), (timedelta(days=400), 1800))
-# A stream of text is read in at most so many parts of MAX_CHANGES changes; what lies before them is not checked.
-# At a reading every 10 seconds a part is 11 days, and takes Acquirium most of a second.
-MAX_PARTS = 9
 # The most events of one rule that are sent; of more, the newest
 MAX_EVENTS = 200
 # The notes an event is shown with: from this long before it starts until this long after it ends, and at most so many
@@ -75,37 +72,19 @@ def merged(spans: list[Span], within: timedelta) -> list[Span]:
 def check_step(length: timedelta) -> timedelta:
     return timedelta(seconds=next((seconds for limit, seconds in CHECK_SECONDS if length <= limit), 10800))
 
-def state_spans(changes: list[tuple[datetime, Any]], until: datetime, states: list[str]) -> list[Span]:
-    """When a stream of text was in one of the states: each reading holds until the next change, the last one until
-    `until`, the newest reading there is."""
-    ends = [time for time, _ in changes[1:]] + [max(until, changes[-1][0])] if changes else []
-    held = [(time, end) for (time, text), end in zip(changes, ends) if state_name(str(text)) in states]
-    return merged(held, timedelta(0))
+def state_spans(seen: States | None, states: list[str]) -> list[Span]:
+    """When a stream of text was in one of the states."""
+    if seen is None:
+        return []
+    ends = [time for time, _ in seen.changes[1:]] + [max(seen.until, seen.changes[-1][0])]
+    return merged([(time, end) for (time, name), end in zip(seen.changes, ends) if name in states], timedelta(0))
 
-def _condition_spans(address: str, uri: str, condition: Condition, start: datetime, end: datetime) -> tuple[list[Span], list[tuple[datetime, float]], datetime | None]:
-    """When the condition holds between start and end; for a numeric one, the bucket means that say so; and the time
-    before which it is not known, for a stream of text with more changes than are read (else None)."""
-    window = {"uri": uri, "start": start.isoformat(), "end": end.isoformat()}
-    if condition.state is not None:
-        newest = read_timeseries(address, value_mode="text", limit=1, order="desc", **window)
-        if not newest:
-            return [], [], None
-        # From the newest back, a part at a time: a text with a countdown in it changes with every reading
-        changes: list[tuple[datetime, Any]] = []
-        for _ in range(MAX_PARTS):
-            part = read_timeseries(address, value_mode="text", changes_only=True, order="desc", limit=MAX_CHANGES, **window)
-            changes += part
-            if len(part) < MAX_CHANGES:
-                return state_spans(changes[::-1], newest[0][0], condition.state), [], None
-            window["end"] = part[-1][0].isoformat()
-        return state_spans(changes[::-1], newest[0][0], condition.state), [], changes[-1][0]
-    step = check_step(end - start)
-    means = [(time, value) for time, value in
-             read_timeseries(address, every=f"{int(step.total_seconds())}s", aggregate="mean", **window) if value is not None]
-    hits = [(time, value) for time, value in means
-            if (condition.above is None or value > condition.above) and (condition.below is None or value < condition.below)]
+def limit_spans(means: list[tuple[datetime, float]], condition: Condition, step: timedelta) -> tuple[list[Span], list[tuple[datetime, float]]]:
+    """When the means of a stream of numbers, one per `step`, were beyond the limit of the condition, and those means."""
+    hits = [(time, value) for time, value in means if value is not None
+            and (condition.above is None or value > condition.above) and (condition.below is None or value < condition.below)]
     # A stream with a reading every few minutes still has one stretch, not one per reading
-    return merged([(time, time + step) for time, _ in hits], step), hits, None
+    return merged([(time, time + step) for time, _ in hits], step), hits
 
 def recording_gaps(address: str, uri: str, start: datetime, end: datetime, longer: timedelta) -> list[Span]:
     """When a stream that always has readings had none for longer than `longer`, between start and end. The edges of
@@ -142,24 +121,30 @@ def _said(signals: Signals, rule: Rule, hits: dict[int, list[tuple[datetime, flo
     return "; ".join(parts)
 
 def find_events(acq: Any, site: Site, streams: list[dict], start: datetime, end: datetime) -> dict:
-    """The events and the operator notes between start and end, oldest first, and what could not be checked."""
+    """The events and the operator notes between start and end, oldest first."""
     signals = Signals(acq, site, streams)
     beat = signals.uri(site.gaps.signal) if site.gaps else None
-    gaps = recording_gaps(acq.address, beat, start, end, timedelta(minutes=site.gaps.minutes)) if beat else []
     rules = [rule for rule in site.rules if all(signals.uri(condition.signal) for condition in rule.conditions)]
-    jobs = [(rule, index, condition) for rule in rules for index, condition in enumerate(rule.conditions)]
+    conditions = [condition for rule in rules for condition in rule.conditions]
+    step = check_step(end - start)
+    # The signals of all the rules are read together: those with a state, and those with a limit
     with ThreadPoolExecutor(READERS) as pool:
-        answers = list(pool.map(lambda job: _condition_spans(acq.address, signals.uri(job[2].signal), job[2], start, end), jobs))
-    events, incomplete = [], []
+        gone = pool.submit(recording_gaps, acq.address, beat, start, end, timedelta(minutes=site.gaps.minutes)) if beat else None
+        texts = pool.submit(read_states, acq.address, [signals.uri(one.signal) for one in conditions if one.state is not None], start, end)
+        numbers = pool.submit(read_many, acq.address, [signals.uri(one.signal) for one in conditions if one.state is None],
+                              start=start.isoformat(), end=end.isoformat(), every=f"{int(step.total_seconds())}s")
+        gaps, seen, means = gone.result() if gone else [], texts.result(), numbers.result()
+    events = []
     for rule in rules:
         spans: list[Span] | None = None
         hits = {}
-        for (owner, index, _), (held, values, cut) in zip(jobs, answers):
-            if owner is rule:
-                if cut is not None:
-                    incomplete.append({"label": rule.label, "since": cut.isoformat()})
-                spans = held if spans is None else overlap(spans, held)
-                hits[index] = values
+        for index, condition in enumerate(rule.conditions):
+            uri = signals.uri(condition.signal)
+            if condition.state is not None:
+                held = state_spans(seen[uri], condition.state)
+            else:
+                held, hits[index] = limit_spans(means[uri], condition, step)
+            spans = held if spans is None else overlap(spans, held)
         # A state does not go on while nothing is recorded, though no change of it is seen
         lasting = [span for span in merged(without(spans or [], gaps), timedelta(minutes=rule.merge_minutes))
                    if span[1] - span[0] >= timedelta(minutes=rule.minutes)]
@@ -181,7 +166,6 @@ def find_events(acq: Any, site: Site, streams: list[dict], start: datetime, end:
         "events": [{**{key: value for key, value in event.items() if key != "words"},
                     "start": event["start"].isoformat(), "end": event["end"].isoformat()} for event in events],
         "notes": [{"time": time.isoformat(), "text": text} for time, text in written if start <= time <= end],
-        "incomplete": incomplete,  # the rules that could only be checked from some time on
     }
 
 def _event(rule: str, label: str, severity: str, span: Span, detail: str, why: str, words: str | None) -> dict:
@@ -208,24 +192,25 @@ def event_context(acq: Any, site: Site, streams: list[dict], rule_id: str, start
     rule = next((rule for rule in site.rules if rule.id == rule_id), None)
     names = rule.context if rule else site.gaps.context if site.gaps and rule_id == "gap" else []
     names = [name for name in names if signals.uri(name)]
+    uris = [signals.uri(name) for name in names]
     parts = {"before": (start - AROUND, start), "during": (start, max(end, start + timedelta(seconds=1))), "after": (end, end + AROUND)}
-    jobs = [(name, span) for name in names for span in parts.values()]
     with ThreadPoolExecutor(READERS) as pool:
-        levels = iter(list(pool.map(lambda job: typical(acq.address, signals.uri(job[0]), *job[1]), jobs)))
+        levels = dict(zip(parts, pool.map(lambda span: typical(acq.address, uris, *span), parts.values())))
     return [{"point": signals.get(name)["point"], "label": signals.get(name)["label"], "unit": signals.get(name).get("unit_name"),
-             **{part: next(levels) for part in parts}} for name in names]
+             **{part: levels[part][uri] for part in parts}} for name, uri in zip(names, uris)]
 
-def typical(address: str, uri: str, start: datetime, end: datetime) -> float | str | None:
-    """What a stream typically read in a stretch of time: the middle one of its bucket means or, for text, the state
-    it was in the longest. None with no reading."""
-    window = {"uri": uri, "start": start.isoformat(), "end": end.isoformat()}
+def typical(address: str, uris: list[str], start: datetime, end: datetime) -> dict[str, float | str | None]:
+    """What each stream typically read in a stretch of time, by URI: the middle one of its bucket means or, for text,
+    the state it was in the longest. None with no reading."""
     step = max(int((end - start).total_seconds() / 60), 1)
-    means = sorted(value for _, value in read_timeseries(address, every=f"{step}s", aggregate="mean", **window) if value is not None)
-    if means:
-        return means[len(means) // 2]
-    changes = read_timeseries(address, value_mode="text", changes_only=True, order="desc", limit=MAX_CHANGES, **window)[::-1]
-    held: dict[str, float] = {}
-    for (time, text), (later, _) in zip(changes, [*changes[1:], (end, None)]):
-        name = state_name(str(text))
-        held[name] = held.get(name, 0.0) + (later - time).total_seconds()
-    return max(held, key=lambda name: held[name]) if held else None
+    means = read_many(address, uris, start=start.isoformat(), end=end.isoformat(), every=f"{step}s")
+    found: dict[str, float | str | None] = {}
+    for uri, rows in means.items():
+        values = sorted(value for _, value in rows if value is not None)
+        found[uri] = values[len(values) // 2] if values else None
+    for uri, seen in read_states(address, [uri for uri in uris if found[uri] is None], start, end).items():
+        held: dict[str, float] = {}
+        for (time, name), (later, _) in zip(seen.changes, [*seen.changes[1:], (end, "")]) if seen else []:
+            held[name] = held.get(name, 0.0) + (later - time).total_seconds()
+        found[uri] = max(held, key=lambda name: held[name]) if held else None
+    return found
