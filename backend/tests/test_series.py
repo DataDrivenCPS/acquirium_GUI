@@ -1,13 +1,9 @@
-import io
 import math
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from urllib.parse import parse_qs, urlsplit
-import pyarrow as pa
-import pyarrow.ipc as ipc
 import pytest
 import acquirium_gui.series as series
-from acquirium_gui.series import MAX_BUCKETS, MAX_CHANGES, RANGES, RangeError, bucket_size, read_timeseries, stream_series
+from acquirium_gui.series import MAX_BUCKETS, MAX_CHANGES, RANGES, RangeError, bucket_size, stream_series
 
 ADDRESS = "http://127.0.0.1:9999"
 # The newest reading of the plant, and the bucket boundaries around it
@@ -31,10 +27,10 @@ def node_uri(point):
 ACQ = SimpleNamespace(address=ADDRESS, client=SimpleNamespace(node_uri=node_uri))
 
 class FakeTimeseries:
-    """Stands in for read_timeseries (Acquirium's GET /timeseries). `newest` holds the time of each stream's newest
+    """Stands in for read_many (Acquirium's POST /timeseries). `newest` holds the time of each stream's newest
     reading, `buckets` its bucketed rows and `texts` its text readings where the text changes (oldest first), all
-    by URI. `text_newest` holds a stream's newest text reading where that is not its last change. Every request is
-    kept in `calls`."""
+    by URI. `text_newest` holds a stream's newest text reading where that is not its last change. Every request that
+    asks for a stream is kept in `calls`."""
 
     def __init__(self, newest, buckets, texts, text_newest):
         self.newest = newest
@@ -43,9 +39,12 @@ class FakeTimeseries:
         self.text_newest = text_newest
         self.calls = []
 
-    def __call__(self, address, **params):
-        self.calls.append((address, params))
-        uri = params["uri"]
+    def __call__(self, address, uris, **params):
+        if uris:
+            self.calls.append((address, {"uris": uris, **params}))
+        return {uri: self.rows(uri, params) for uri in uris}
+
+    def rows(self, uri, params):
         if params.get("value_mode") == "text":
             changes = self.texts.get(uri, [])
             if "changes_only" in params:
@@ -62,14 +61,14 @@ class FakeTimeseries:
         return [params for _, params in self.calls if params.get("value_mode") == "text"]
 
     def newest_calls(self):
-        return [params for _, params in self.calls if "every" not in params and "value_mode" not in params]
+        return [params for _, params in self.calls if params.get("value_mode") == "typed"]
 
 @pytest.fixture
 def timeseries(monkeypatch):
     """Installs a FakeTimeseries in place of the real request and returns it."""
     def install(newest, buckets=None, texts=None, text_newest=None):
         fake = FakeTimeseries(newest, buckets or {}, texts or {}, text_newest or {})
-        monkeypatch.setattr(series, "read_timeseries", fake)
+        monkeypatch.setattr(series, "read_many", fake)
         return fake
     return install
 
@@ -126,7 +125,7 @@ def test_series_between_a_start_and_an_end(timeseries):
     assert answer["series"] == [{"point": "ns1:a", "times": ["2026-12-01T06:00:00+00:00"], "values": [4.5], "states": None}]
     assert fake.newest_calls() == []
     assert fake.bucket_calls() == [{
-        "uri": "urn:plant/a", "start": "2026-12-01T00:00:00+00:00", "end": "2026-12-04T00:00:00+00:00",
+        "uris": ["urn:plant/a"], "start": "2026-12-01T00:00:00+00:00", "end": "2026-12-04T00:00:00+00:00",
         "every": "900s", "aggregate": "mean", "limit": 290,
     }]
 
@@ -151,14 +150,14 @@ def test_series_refuses_a_window_that_cannot_be_plotted(timeseries, start, end, 
         stream_series(ACQ, ["ns1:a"], window=(start, end))
     assert fake.calls == []
 
-# Asserts that Acquirium is asked for the mean of each bucket of the window, and for no more rows than it has buckets
+# Asserts that all the streams are asked for in one request: the mean of each bucket of the window, and no more rows than it has buckets
 @pytest.mark.fast
 def test_series_asks_acquirium_for_buckets(timeseries):
     fake = timeseries({"urn:plant/a": NEWEST})
-    stream_series(ACQ, ["ns1:a"], "day")
-    assert fake.calls[0] == (ADDRESS, {"uri": "urn:plant/a", "limit": 1, "order": "desc"})
+    stream_series(ACQ, ["ns1:a", "ns1:b"], "day")
+    assert fake.calls[0] == (ADDRESS, {"uris": ["urn:plant/a", "urn:plant/b"], "limit": 1, "order": "desc", "value_mode": "typed"})
     assert fake.bucket_calls() == [{
-        "uri": "urn:plant/a", "start": "2026-12-14T16:00:00+00:00", "end": "2026-12-15T16:03:14+00:00",
+        "uris": ["urn:plant/a", "urn:plant/b"], "start": "2026-12-14T16:00:00+00:00", "end": "2026-12-15T16:03:14+00:00",
         "every": "300s", "aggregate": "mean", "limit": 290,  # 288 whole buckets, the one the newest reading is in, and one to spare
     }]
 
@@ -189,7 +188,7 @@ def test_series_of_a_stream_acquirium_does_not_know_is_empty(timeseries):
     assert fake.calls == []
     assert abs(datetime.fromisoformat(answer["end"]) - datetime.now(timezone.utc)) < timedelta(seconds=30)
 
-# Asserts that raw readings in place of buckets (an Acquirium that ignores `every`) are refused, not plotted as if they were the whole window
+# Asserts that raw readings in place of buckets (an Acquirium that ignores `reduce`) are refused, not plotted as if they were the whole window
 @pytest.mark.fast
 def test_series_refuses_an_acquirium_that_does_not_bucket(timeseries):
     timeseries({"urn:plant/a": NEWEST}, {"urn:plant/a": [(T0, 1.0), (T0 + timedelta(seconds=2), 1.1)]})
@@ -220,10 +219,8 @@ def test_series_asks_acquirium_for_the_changes_of_text(timeseries):
     fake = timeseries({"urn:plant/a": NEWEST, "urn:plant/b": NEWEST}, texts={"urn:plant/a": [(into_day(1), "ON")]})
     stream_series(ACQ, ["ns1:a", "ns1:b"], "day")
     window = {"start": "2026-12-14T16:00:00+00:00", "end": "2026-12-15T16:03:14+00:00", "value_mode": "text", "order": "desc"}
-    calls = fake.text_calls()  # the streams are read side by side, so in no set order
-    assert sorted((call["uri"], call["limit"]) for call in calls) == [("urn:plant/a", 1), ("urn:plant/a", MAX_CHANGES + 1), ("urn:plant/b", 1)]
-    assert {"uri": "urn:plant/a", **window, "limit": 1} in calls
-    assert {"uri": "urn:plant/a", **window, "changes_only": "true", "limit": MAX_CHANGES + 1} in calls
+    assert fake.text_calls() == [{"uris": ["urn:plant/a", "urn:plant/b"], **window, "limit": 1},
+                                 {"uris": ["urn:plant/a"], **window, "changes_only": True, "limit": MAX_CHANGES + 1}]
 
 # Asserts that the last state holds until the stream's newest text reading and no further: a stream that went silent is not drawn on to the end of the window
 @pytest.mark.fast
@@ -245,11 +242,11 @@ def test_series_states_leave_out_the_detail_after_the_bar(timeseries):
     assert line["states"]["spans"] == [[[18, 18, 0.001]], [[18, 18, 1.0]], [[12, 17, 1.0]]]
     assert line["states"]["newest"] == "Manual Control"
 
-# Asserts that every reading in place of the changes (an Acquirium that ignores `changes_only`) is refused, not taken for changes
+# Asserts that every reading in place of the changes (an Acquirium that ignores `reduce`) is refused, not taken for changes
 @pytest.mark.fast
 def test_series_refuses_an_acquirium_that_does_not_read_changes(timeseries):
     timeseries({"urn:plant/a": NEWEST}, texts={"urn:plant/a": [(into_day(1), "ON"), (into_day(1, 3), "ON")]})
-    with pytest.raises(NotImplementedError, match="changes_only"):
+    with pytest.raises(NotImplementedError, match="newer than 0.4.1"):
         stream_series(ACQ, ["ns1:a"], "day")
 
 # Asserts that of more changes than are read the newest are kept, and the answer says from when on the states are known
@@ -273,38 +270,10 @@ def test_series_folds_the_rarest_of_too_many_states(timeseries, monkeypatch):
     assert line["states"]["names"] == ["A", "B", "(other)"]
     assert line["states"]["spans"] == [[[0, 95, 1.0], [194, 288, 1.0]], [[96, 191, 1.0]], [[192, 193, 1.0]]]
 
-def arrow_stream(times, values):
-    """An answer in the format of Acquirium's GET /timeseries: an Arrow stream of ts, value and uri."""
-    table = pa.table({
-        "ts": pa.array(times, type=pa.timestamp("us", tz="UTC")),
-        "value": pa.array(values, type=pa.float64()),
-        "uri": pa.array(["urn:acquirium#1"] * len(times), type=pa.string()),
-    })
-    sink = io.BytesIO()
-    with ipc.new_stream(sink, table.schema) as writer:
-        writer.write_table(table)
-    return io.BytesIO(sink.getvalue())
-
-# Asserts that the request goes to Acquirium's /timeseries with the parameters that are set, asks for Arrow, and reads the rows out of the answer
+# Asserts that with `spread` each line also has the lowest and the highest reading of its buckets
 @pytest.mark.fast
-def test_read_timeseries_requests_acquirium_route(monkeypatch):
-    requests = []
-
-    def fake_urlopen(request, timeout):
-        requests.append((request.full_url, request.get_header("Accept"), timeout))
-        return arrow_stream([T0, T1], [1.5, None])
-
-    monkeypatch.setattr(series, "urlopen", fake_urlopen)
-    rows = read_timeseries(ADDRESS, uri="urn:plant/a", start="2026-12-14T16:00:00+00:00", end=None, every="300s", limit=290)
-    assert rows == [(T0, 1.5), (T1, None)]
-    [(url, accept, timeout)] = requests
-    assert url.startswith(f"{ADDRESS}/timeseries?")
-    # parse_qs undoes the escaping, so this also checks that the + of the time zone survived the trip
-    assert parse_qs(urlsplit(url).query) == {"uri": ["urn:plant/a"], "start": ["2026-12-14T16:00:00+00:00"], "every": ["300s"], "limit": ["290"]}
-    assert (accept, timeout) == ("application/vnd.apache.arrow.stream", series.REQUEST_TIMEOUT_S)
-
-# Asserts that a stream with no readings in the window reads as no rows
-@pytest.mark.fast
-def test_read_timeseries_without_rows(monkeypatch):
-    monkeypatch.setattr(series, "urlopen", lambda request, timeout: arrow_stream([], []))
-    assert read_timeseries(ADDRESS, uri="urn:plant/a") == []
+def test_series_spread(monkeypatch):
+    rows = {"mean": 2.0, "min": 1.0, "max": 4.0}
+    monkeypatch.setattr(series, "read_many", lambda address, uris, **params: {uri: [(T0, rows[params["aggregate"]])] if "every" in params else [] for uri in uris})
+    [line] = stream_series(ACQ, ["ns1:a"], window=(T0, T1), spread=True)["series"]
+    assert (line["values"], line["lows"], line["highs"]) == ([2.0], [1.0], [4.0])

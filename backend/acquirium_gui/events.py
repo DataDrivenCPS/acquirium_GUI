@@ -9,8 +9,9 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from .notes import read_notes, reason_at, shutdown_reasons
-from .series import MAX_CHANGES, READERS, read_timeseries, state_name
+from .series import MAX_CHANGES, READERS, state_name
 from .site import Condition, Rule, Signals, Site
+from .timeseries import read_timeseries
 
 Span = tuple[datetime, datetime]
 
@@ -92,7 +93,7 @@ def _condition_spans(address: str, uri: str, condition: Condition, start: dateti
         # From the newest back, a part at a time: a text with a countdown in it changes with every reading
         changes: list[tuple[datetime, Any]] = []
         for _ in range(MAX_PARTS):
-            part = read_timeseries(address, value_mode="text", changes_only="true", order="desc", limit=MAX_CHANGES, **window)
+            part = read_timeseries(address, value_mode="text", changes_only=True, order="desc", limit=MAX_CHANGES, **window)
             changes += part
             if len(part) < MAX_CHANGES:
                 return state_spans(changes[::-1], newest[0][0], condition.state), [], None
@@ -222,7 +223,7 @@ def typical(address: str, uri: str, start: datetime, end: datetime) -> float | s
     means = sorted(value for _, value in read_timeseries(address, every=f"{step}s", aggregate="mean", **window) if value is not None)
     if means:
         return means[len(means) // 2]
-    changes = read_timeseries(address, value_mode="text", changes_only="true", order="desc", limit=MAX_CHANGES, **window)[::-1]
+    changes = read_timeseries(address, value_mode="text", changes_only=True, order="desc", limit=MAX_CHANGES, **window)[::-1]
     held: dict[str, float] = {}
     for (time, text), (later, _) in zip(changes, [*changes[1:], (end, None)]):
         name = state_name(str(text))

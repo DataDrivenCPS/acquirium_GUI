@@ -15,8 +15,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from .events import overlap, state_spans
-from .series import MAX_CHANGES, READERS, read_timeseries
+from .series import MAX_CHANGES, READERS
 from .site import Lab, LabPlace, Multiplexer, Signal, Signals, Site, full_label, lab_name, load_site
+from .timeseries import read_timeseries
 
 # How many streams are declared in one request: Acquirium refuses a graph update that is much longer
 REGISTER_AT_ONCE = 8
@@ -217,7 +218,7 @@ def _open(address: str, uri: str, start: datetime, end: datetime) -> list[tuple[
         return []
     window = {"uri": uri, "start": start.isoformat(), "end": end.isoformat(), "value_mode": "text"}
     newest = read_timeseries(address, limit=1, order="desc", **window)
-    changes = read_timeseries(address, changes_only="true", limit=MAX_CHANGES, order="desc", **window)
+    changes = read_timeseries(address, changes_only=True, limit=MAX_CHANGES, order="desc", **window)
     return state_spans(changes[::-1], newest[0][0], ["ON"]) if newest else []
 
 def main(argv: list[str] | None = None) -> None:

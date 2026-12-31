@@ -23,6 +23,7 @@ from acquirium_gui.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPL
 from acquirium_gui.series import MAX_SERIES, RangeError, stream_series
 from acquirium_gui.site import EMPTY, Site, choices, load_site, named
 from acquirium_gui.streams import has_streams, live_streams
+from acquirium_gui.timeseries import AcquiriumError
 from acquirium_gui.graph import matched_graph
 
 logger = logging.getLogger(__name__)
@@ -107,6 +108,12 @@ app = FastAPI(lifespan=lifespan)
 @app.exception_handler(NotImplementedError)
 def not_implemented(request: Request, error: NotImplementedError):
     return JSONResponse(status_code=501, content={"detail": str(error)})
+
+# A read that Acquirium refused or could not answer is not a crash of the GUI either: pass its reason on
+@app.exception_handler(AcquiriumError)
+def acquirium_failed(request: Request, error: AcquiriumError):
+    logger.warning("%s: %s", request.url.path, error)
+    return JSONResponse(status_code=502, content={"detail": str(error)})
 
 # A description, so you can see the server is up
 @app.get("/")

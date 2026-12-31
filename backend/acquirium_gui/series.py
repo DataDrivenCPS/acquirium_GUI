@@ -1,18 +1,14 @@
 """Reads the history of chosen streams for the plot of the Streams page: one value per bucket of time.
 
-Acquirium does the bucketing (GET /timeseries with `every` and `aggregate`), so a year of a stream that has a
-reading every two seconds comes back as 365 daily means and not as 15 million rows.
-
-A stream of text ("OFF", "ON", "Run") has no mean. Of its readings Acquirium sends the ones where the text changes
-(`changes_only`), and from those this module works out how much of each bucket the stream spends in each state.
+Acquirium does the bucketing (see timeseries.py). A stream of text ("OFF", "ON", "Run") has no mean. Of its readings
+Acquirium sends the ones where the text changes, and from those this module works out how much of each bucket the
+stream spends in each state. All the streams of a plot are asked for together.
 """
 import math
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
-import pyarrow.ipc as ipc
+from .timeseries import TOO_OLD, read_many
 
 # The ranges the plot offers by name: how far back each goes from the newest reading
 RANGES = {
@@ -34,14 +30,10 @@ MAX_WINDOW = timedelta(days=3660)
 AGGREGATE = "mean"
 # The most streams one request may ask for
 MAX_SERIES = 60
-# Seconds to wait for Acquirium before a request fails
-REQUEST_TIMEOUT_S = 60
-# How many streams are read at the same time
+# How many requests are under way at the same time
 READERS = 6
 # Bucket boundaries are counted from here (Acquirium's own starting point is a whole number of days later)
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
-NO_BUCKETS = ("This Acquirium server cannot summarize readings over time, which the plot needs. "
-              "It takes an Acquirium newer than 0.4.1 (GET /timeseries with `every`).")
 # The most changes of state read for one stream; of more, the newest are kept. A valve that opens and closes all
 # year has about 30 000.
 MAX_CHANGES = 100_000
@@ -50,8 +42,6 @@ MAX_STATES = 8
 OTHER = "(other)"
 # The smallest step of time Acquirium keeps
 TICK = timedelta(microseconds=1)
-NO_CHANGES = ("This Acquirium server cannot tell where the readings of a text stream change, which the plot needs "
-              "for such a stream. It takes an Acquirium newer than 0.4.1 (GET /timeseries with `changes_only`).")
 
 class RangeError(ValueError):
     """A window that cannot be plotted: it does not end after it starts, or it is too long."""
@@ -61,16 +51,6 @@ def bucket_size(length: timedelta) -> timedelta:
     MAX_BUCKETS buckets, and a day for a window too long for that. A day is cut into 5 minutes, a year into days."""
     sizes = [timedelta(seconds=seconds) for seconds in BUCKET_SECONDS]
     return next((size for size in sizes if length / size <= MAX_BUCKETS), sizes[-1])
-
-def read_timeseries(address: str, **params: Any) -> list[tuple[datetime, Any]]:
-    """Acquirium's GET /timeseries for one stream, as (time, value) rows; a parameter that is None is left out.
-    The Python client of Acquirium 0.4.1 cannot ask for buckets, so the route is requested directly (drivers.py
-    does the same for its route). The answer is an Arrow stream, the table format Acquirium sends readings in."""
-    query = urlencode({name: value for name, value in params.items() if value is not None})
-    request = Request(f"{address}/timeseries?{query}", headers={"Accept": "application/vnd.apache.arrow.stream"})
-    with urlopen(request, timeout=REQUEST_TIMEOUT_S) as response:
-        table = ipc.open_stream(response).read_all()
-    return list(zip(table.column("ts").to_pylist(), table.column("value").to_pylist()))
 
 def stream_series(acq: Any, points: list[str], span: str = "day", window: tuple[datetime, datetime] | None = None, spread: bool = False) -> dict:
     """One entry per chosen stream: the start of each bucket of time and the mean of its readings (`times` and
@@ -94,22 +74,19 @@ def stream_series(acq: Any, points: list[str], span: str = "day", window: tuple[
             raise RangeError("A range can be at most 10 years long")
     uris = {point: _uri(acq, point) for point in dict.fromkeys(points)}  # dict.fromkeys drops repeats and keeps the order
     known = [uri for uri in uris.values() if uri is not None]
-    with ThreadPoolExecutor(READERS) as pool:  # each read mostly waits for Acquirium, so several go side by side
-        if window is None:
-            newest = pool.map(lambda uri: read_timeseries(acq.address, uri=uri, limit=1, order="desc"), known)
-            end = max((rows[0][0] for rows in newest if rows), default=datetime.now(timezone.utc))
-            start = end - RANGES[span]
-        every = bucket_size(end - start)
-        start = _floor(start, every)
-        # map() starts the reads at once and hands out their results as they are asked for, so the numbers and
-        # the text of all the streams are under way together
-        numbers = pool.map(lambda uri: _buckets(acq.address, uri, start, end, every), known)
-        lows = pool.map(lambda uri: _buckets(acq.address, uri, start, end, every, "min"), known if spread else [])
-        highs = pool.map(lambda uri: _buckets(acq.address, uri, start, end, every, "max"), known if spread else [])
-        text = pool.map(lambda uri: _states(acq.address, uri, start, end, every), known)
-        lines = dict(zip(known, numbers))
-        states = dict(zip(known, text))
-        extremes = {uri: (dict(low), dict(high)) for uri, low, high in zip(known, lows, highs)}
+    if window is None:
+        newest = read_many(acq.address, known, limit=1, order="desc", value_mode="typed")
+        end = max((rows[0][0] for rows in newest.values() if rows), default=datetime.now(timezone.utc))
+        start = end - RANGES[span]
+    every = bucket_size(end - start)
+    start = _floor(start, every)
+    with ThreadPoolExecutor(READERS) as pool:  # each request mostly waits for Acquirium, so they go side by side
+        numbers = pool.submit(_buckets, acq.address, known, start, end, every)
+        lows = pool.submit(_buckets, acq.address, known if spread else [], start, end, every, "min")
+        highs = pool.submit(_buckets, acq.address, known if spread else [], start, end, every, "max")
+        text = pool.submit(_states, acq.address, known, start, end, every)
+        lines, states = numbers.result(), text.result()
+        extremes = {uri: (dict(low), dict(highs.result()[uri])) for uri, low in lows.result().items()}
 
     def ends(uri: str | None) -> dict:
         if not spread:
@@ -142,26 +119,27 @@ def _floor(time: datetime, every: timedelta) -> datetime:
     """The start of the bucket `time` is in."""
     return time - (time - EPOCH) % every
 
-def _buckets(address: str, uri: str, start: datetime, end: datetime, every: timedelta, aggregate: str = AGGREGATE) -> list[tuple[datetime, float]]:
-    """The mean (or the lowest or highest reading, by `aggregate`) of each bucket of one stream between start and end, as (bucket start, mean) rows in time order,
-    without the buckets that hold no number (a stream of text values has none at all)."""
-    # One row more than the window has buckets. An Acquirium that does not know `every` ignores it and answers
+def _buckets(address: str, uris: list[str], start: datetime, end: datetime, every: timedelta, aggregate: str = AGGREGATE) -> dict[str, list[tuple[datetime, float]]]:
+    """The mean (or the lowest or highest reading, by `aggregate`) of each bucket of the streams between start and
+    end: by stream, (bucket start, mean) rows in time order, without the buckets that hold no number (a stream of
+    text values has none at all)."""
+    # One row more than the window has buckets. An Acquirium that does not know `reduce` can ignore it and answer
     # with raw readings; the limit keeps that to a few hundred rows where it could be millions.
     limit = (end - start) // every + 2
-    rows = read_timeseries(address, uri=uri, start=start.isoformat(), end=end.isoformat(),
-                           every=f"{int(every.total_seconds())}s", aggregate=aggregate, limit=limit)
+    lines = read_many(address, uris, start=start.isoformat(), end=end.isoformat(),
+                      every=f"{int(every.total_seconds())}s", aggregate=aggregate, limit=limit)
     # A bucket starts on a multiple of its size; raw readings do not all do that
-    if any((time - EPOCH) % every for time, _ in rows):
-        raise NotImplementedError(NO_BUCKETS)
-    return [(time, value) for time, value in rows if _is_number(value)]
+    if any((time - EPOCH) % every for rows in lines.values() for time, _ in rows):
+        raise NotImplementedError(TOO_OLD)
+    return {uri: [(time, value) for time, value in rows if _is_number(value)] for uri, rows in lines.items()}
 
 def state_name(text: str) -> str:
     """The state a text reading names. Some equipment adds a detail after a " | " that is different in every
     reading ("Run | Time Remaining: 00:29:45"); that is not part of the state."""
     return text.split(" | ")[0].strip()
 
-def _states(address: str, uri: str, start: datetime, end: datetime, every: timedelta) -> dict | None:
-    """The states the text readings of one stream go through between start and end, and how much of each bucket
+def _states(address: str, uris: list[str], start: datetime, end: datetime, every: timedelta) -> dict[str, dict | None]:
+    """The states the text readings of each stream go through between start and end, and how much of each bucket
     the stream spends in each; None for a stream with no text reading there.
 
     Acquirium is asked for the readings where the text changes, not for every reading. A state is taken to hold
@@ -175,17 +153,19 @@ def _states(address: str, uri: str, start: datetime, end: datetime, every: timed
     so in every bucket with a state they add up to 1. `newest` is the state of the newest reading and `until`
     its time. `cut` is None or, for a stream with more than MAX_CHANGES changes, the time of the oldest change
     kept: before it the states are not known."""
-    window = {"uri": uri, "start": start.isoformat(), "end": end.isoformat(), "value_mode": "text", "order": "desc"}
-    newest = read_timeseries(address, limit=1, **window)
-    if not newest:
-        return None
-    until, newest_text = newest[0]
+    window = {"start": start.isoformat(), "end": end.isoformat(), "value_mode": "text", "order": "desc"}
+    newest = read_many(address, uris, limit=1, **window)
     # The newest first, and one more than is kept: that one tells whether there are more
-    changes = read_timeseries(address, changes_only="true", limit=MAX_CHANGES + 1, **window)
-    # No two changes in a row have the same text. An Acquirium that does not know `changes_only` ignores it and
-    # answers with every reading, where most do.
+    changes = read_many(address, [uri for uri in uris if newest[uri]], changes_only=True, limit=MAX_CHANGES + 1, **window)
+    return {uri: _state_line(newest[uri][0], changes[uri], start, every) if newest[uri] else None for uri in uris}
+
+def _state_line(newest: tuple[datetime, Any], changes: list[tuple[datetime, Any]], start: datetime, every: timedelta) -> dict:
+    """What _states says of one stream, from its newest text reading and its changes, newest first."""
+    until, newest_text = newest
+    # No two changes in a row have the same text. An Acquirium that does not know `reduce` can ignore it and
+    # answer with every reading, where most do.
     if any(text == after for (_, text), (_, after) in zip(changes, changes[1:])):
-        raise NotImplementedError(NO_CHANGES)
+        raise NotImplementedError(TOO_OLD)
     cut = changes[MAX_CHANGES - 1][0] if len(changes) > MAX_CHANGES else None
     changes = changes[:MAX_CHANGES][::-1]  # oldest first
     held = _folded(_seconds_held(changes, until, start, every))

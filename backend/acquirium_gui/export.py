@@ -6,7 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
-from .series import MAX_CHANGES, READERS, read_timeseries, state_name
+from .series import MAX_CHANGES, READERS, state_name
+from .timeseries import read_timeseries
 
 # How much is read at once: so many days of all the streams together. Acquirium takes about as long for a day of raw
 # readings as for a week, so small pieces would be slow; large ones of many streams would need much memory.
@@ -71,7 +72,7 @@ def _column(address: str, uri: str, start: datetime, end: datetime, every: int |
     if means:
         return means, False
     states: dict[datetime, Any] = {}
-    changes = read_timeseries(address, value_mode="text", changes_only="true", order="desc", limit=MAX_CHANGES, **window)
+    changes = read_timeseries(address, value_mode="text", changes_only=True, order="desc", limit=MAX_CHANGES, **window)
     for time, text in changes[::-1]:
         states.setdefault(datetime.fromtimestamp(time.timestamp() // every * every, time.tzinfo), state_name(str(text)))
     return states, True
