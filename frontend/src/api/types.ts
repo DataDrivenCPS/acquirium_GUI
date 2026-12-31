@@ -54,6 +54,17 @@ export type Stream = {
   flow_position: number | null // how many units from the plant inlet the stream sits; null when the plant's flow does not reach it
   latest_time: string | null // ISO 8601 time of the newest reading; null when there is none yet
   latest_value: number | string | null
+  // What a site profile adds (see backend/acquirium_gui/site.py); missing without one. label is then the profile's
+  // name for the stream, and model_label the one of the plant model.
+  model_label?: string | null
+  signal?: string | null // its name in the control system, e.g. 'UF-Feed Pressure (psi)'
+  aliases?: string[] // every name it has had there
+  unit_name?: string | null // its unit as the control system writes it, e.g. 'GPM'
+  location?: string | null // the id of its place (Site.locations)
+  number?: number | null // which unit of that place: 1 for BAF 1
+  parameter?: string | null // the id of what it measures (Site.parameters)
+  lab?: boolean // results of lab samples, not a sensor
+  hidden?: boolean // left out of the picker of the Plant trends page
 }
 
 // GET /api/streams; with ?readings=false the backend skips the newest readings (latest_time and latest_value are
@@ -75,7 +86,12 @@ export type SeriesStates = { names: string[]; spans: [first: number, last: numbe
 // The history of one stream, as the backend summarizes it: the start of each bucket of time that has numbers
 // (ISO 8601, in order) and the mean of them; a bucket with no number is left out. states is about its text
 // readings, and null for a stream that has none in the stretch of time.
-export type Series = { point: string; times: string[]; values: number[]; states: SeriesStates | null }
+// Asked with { spread: true }, it also has the lowest and the highest reading of each of those buckets and, for a
+// stream of lab results, each result (null for a sensor).
+export type Series = { point: string; times: string[]; values: number[]; states: SeriesStates | null; lows?: number[]; highs?: number[]; samples?: LabSample[] | null }
+
+// One lab result. below: it is under what the lab can detect, and value is that limit
+export type LabSample = { time: string; value: number; below: boolean }
 
 // POST /api/streams/series answers this for { points, range } or { points, start, end }: one line per stream, all
 // over the same stretch of time (start to end; for a named range, end is the newest reading any of them has), in
@@ -87,6 +103,71 @@ export type SeriesResponse = {
   aggregate: 'mean'
   series: Series[]
 }
+
+// ---------- the Plant trends page ----------
+
+export type SiteLocation = { id: string; label: string }
+export type SiteParameter = { id: string; label: string; group: string; detail: boolean } // detail: single valves and pumps
+// A ready-made selection: these parameters at these places (none for all), over a stretch of time where it has one
+export type SiteView = { label: string; pick: { parameter: string; locations: string[] }[]; from: string | null; to: string | null }
+// GET /api/site: what to know about the plant. name is '' without a site profile; the places and the parameters then
+// come from the plant model.
+export type Site = {
+  name: string
+  timezone: string | null // the zone to show times in; null for this computer's
+  clock: string // what to call that clock
+  locations: SiteLocation[] // in the order the water passes them
+  parameters: SiteParameter[]
+  views: SiteView[]
+  opening: { from: string; to: string } | null
+  events: boolean // whether the profile has alarm rules or notes
+  lab: boolean // whether it has lab results
+}
+
+export type Severity = 'alarm' | 'warning' | 'info'
+export type OperatorNote = { time: string; text: string }
+// One time an alarm rule was on, or nothing was recorded. notes: what operators wrote around it (match: it is about
+// this kind of event); related: other events that were on when it started
+export type PlantEvent = {
+  id: string
+  rule: string
+  label: string
+  severity: Severity
+  start: string
+  end: string
+  detail: string // what the signals read, or the reason given for a shutdown
+  why: string // what it means
+  related: string[]
+  notes: (OperatorNote & { match: boolean })[]
+}
+// POST /api/events answers this for { start, end }
+// incomplete: kinds of events whose signal changed too often to read all of it, and since when they are known
+export type EventsResponse = { events: PlantEvent[]; notes: OperatorNote[]; incomplete: { label: string; since: string }[] }
+
+type Level = number | string | null
+// POST /api/events/context for { rule, start, end }: what the signals that matter read around the event
+export type ContextSignal = { point: string; label: string; unit: string | null; before: Level; during: Level; after: Level }
+export type ContextResponse = { signals: ContextSignal[] }
+
+// One lab result beside the sensor of the same place. held: the sensor read exactly the same all that time, so it
+// was not measuring
+export type LabVerdict = 'ok' | 'off' | 'held' | 'no reading' | 'below detection'
+export type LabCheckRow = {
+  location: string
+  parameter: string
+  lab_point: string
+  lab_label: string
+  sensor_point: string
+  sensor_label: string
+  time: string
+  lab: number
+  below: boolean
+  sensor: number | null
+  off_percent: number | null // how far the sensor was above the lab, or under it below 0
+  verdict: LabVerdict
+}
+// POST /api/lab/check for { start, end }
+export type LabCheckResponse = { tolerance_percent: number; window_minutes: number; rows: LabCheckRow[] }
 
 // One piece of equipment in the plant model
 export type GraphNode = {

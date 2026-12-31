@@ -1,6 +1,6 @@
-import { bisectLeft, extent, line, scaleLinear, scaleTime, type ScaleTime } from 'd3'
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useMemo, useState } from 'react'
-import type { Series, SeriesStates } from '../../api/types'
+import { area, bisectLeft, line, scaleLinear, scaleTime, type ScaleTime } from 'd3'
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useId, useMemo, useState } from 'react'
+import type { LabSample, Series, SeriesStates, Severity } from '../../api/types'
 import {
   bucketAt,
   laneLabel,
@@ -9,10 +9,13 @@ import {
   mainKind,
   mainState,
   readoutValue,
+  sampleNear,
   shortTime,
   stateBars,
   stateStops,
   tickLabel,
+  timeTicks as ticksOf,
+  valueDomain,
   withGaps,
 } from './chart'
 
@@ -22,6 +25,8 @@ const HEIGHT = 112
 const MARGIN = { top: 8, right: 12, bottom: 22, left: 52 }
 // The left margin of a chart that is given no other: the room the numbers of a value axis need
 export const LEFT = MARGIN.left
+// The margin right of every plot
+export const RIGHT = MARGIN.right
 // In the drawing of a stream of text: the height of the row of one state, and of the bar in it
 const LANE = 16
 const BAR = 10
@@ -33,6 +38,9 @@ export type Stretch = [start: number, end: number]
 
 // The stretch of time every chart of the plot shows, and the size of a bucket (see chart.ts for what a bucket is)
 export type Period = { start: number; end: number; everyMs: number }
+
+// A stretch of time to shade in every chart, because something happened then (see trends/EventTrack.tsx)
+export type Shade = { id: string; start: number; end: number; severity: Severity; chosen: boolean }
 
 // A scale from a time to how far right it is in the drawing (see Drawing)
 type TimeScale = ScaleTime<number, number>
@@ -52,7 +60,13 @@ type SeriesChartProps = {
   onBand: (band: Stretch | null) => void
   onZoom: (start: number, end: number) => void // told the stretch of time a drag across the drawing ended on
   onRemove?: () => void // told when the × is clicked; without it there is no ×
+  samples?: LabSample[] // lab results of the same thing, drawn as diamonds over the line
+  shades?: Shade[]
 }
+
+// The same empty lists every time, so that a chart without them is not given a new one on every render
+const NO_SAMPLES: LabSample[] = []
+const NO_SHADES: Shade[] = []
 
 // One stream's readings over time, under a heading with its name: numbers as a line, text (OFF, ON, Run) as a row
 // for each state with a bar where the stream is in it. Where it changes state inside a bucket, the state it is in
@@ -61,7 +75,7 @@ type SeriesChartProps = {
 // pointed at, its newest reading. The time pointed at is kept by the PlotWindow and shared by all its charts, so
 // pointing at one chart reads out every stream at that moment. A drag across the drawing picks a stretch of time
 // to zoom into, which is the PlotWindow's to do as well: every chart shows the same stretch.
-function SeriesChart({ title, detail, unit, series, period, width, left = LEFT, stale, hover, onHover, band, onBand, onZoom, onRemove }: SeriesChartProps) {
+function SeriesChart({ title, detail, unit, series, period, width, left = LEFT, stale, hover, onHover, band, onBand, onZoom, onRemove, samples = NO_SAMPLES, shades = NO_SHADES }: SeriesChartProps) {
   // The buckets' starts as numbers. useMemo keeps the list between renders (a move of the pointer renders the
   // chart again) and works it out anew only when the readings change.
   const times = useMemo(() => (series?.times ?? []).map((time) => Date.parse(time)), [series])
@@ -70,7 +84,8 @@ function SeriesChart({ title, detail, unit, series, period, width, left = LEFT, 
   const start = period?.start ?? 0
   const everyMs = period?.everyMs ?? 0
   // A stream is drawn as what fills more of the stretch of time: its numbers or its text (see mainKind)
-  const kind = mainKind(times.length, states)
+  const drawn = mainKind(times.length, states)
+  const kind = drawn === 'none' && samples.length > 0 ? 'numbers' : drawn // lab results alone are a chart as well
   const text = kind === 'states' ? states : null // the states to draw; null in a chart of numbers
   // Where the arrow keys stop: at the buckets of the line, or at the buckets in which a state begins
   const stops = useMemo(
@@ -96,6 +111,14 @@ function SeriesChart({ title, detail, unit, series, period, width, left = LEFT, 
     const next = event.key === 'ArrowRight' ? bisectLeft(stops, hover + everyMs) : bisectLeft(stops, hover) - 1
     onHover(stops[Math.min(Math.max(next, 0), stops.length - 1)])
   }
+
+  // The lowest and the highest reading of each bucket, where the backend was asked for them. A sensor whose readings
+  // are all the same is most likely not measuring, which a flat line alone does not say.
+  const lows = series?.lows ?? []
+  const highs = series?.highs ?? []
+  const frozen = text === null && times.length > 2 && lows.length === times.length && Math.min(...lows) === Math.max(...highs)
+  // The lab result close to the time pointed at: within 8 pixels of it
+  const near = hover === null || period === null ? null : sampleNear(samples, hover + everyMs / 2, Math.max(((period.end - period.start) / Math.max(width - left, 1)) * 8, everyMs))
 
   // What the readout says: about the time pointed at or, while none is, about the newest reading
   let readout: ReactNode = null
@@ -141,7 +164,29 @@ function SeriesChart({ title, detail, unit, series, period, width, left = LEFT, 
           </span>
         )}
         {/* <output> is the element for a result that changes as the user does something; screen readers read out its changes */}
-        <output className="chart-readout">{readout}</output>
+        {frozen && (
+          <span className="chart-also" title="Every reading in this range is the same, so the sensor was most likely not measuring">
+            never changes: not measuring?
+          </span>
+        )}
+        {samples.length > 0 && (
+          <span className="chart-key">
+            <span className="chart-key-lab" aria-hidden="true" /> lab results
+          </span>
+        )}
+        <output className="chart-readout">
+          {near && (
+            <span className="chart-lab-readout">
+              lab{' '}
+              <strong>
+                {near.below ? '<' : ''}
+                {readoutValue(near.value)}
+              </strong>{' '}
+              {readout !== null && readout !== false && '· '}
+            </span>
+          )}
+          {readout}
+        </output>
         {onRemove && (
           <button type="button" className="chart-remove" aria-label={`Remove ${title} from the plot`} title="Remove from the plot" onClick={onRemove}>
             ×
@@ -157,10 +202,16 @@ function SeriesChart({ title, detail, unit, series, period, width, left = LEFT, 
           label={
             text !== null
               ? `${title}: states ${text.names.join(', ')}`
-              : `${title}: ${values.length} values from ${readoutValue(Math.min(...values))} to ${readoutValue(Math.max(...values))} ${unit}`.trim()
+              : values.length === 0
+                ? `${title}: ${samples.length} lab results`
+                : `${title}: ${values.length} values from ${readoutValue(Math.min(...values))} to ${readoutValue(Math.max(...values))} ${unit}`.trim()
           }
           times={times}
           values={values}
+          lows={lows}
+          highs={highs}
+          samples={samples}
+          shades={shades}
           states={text}
           period={period}
           width={width}
@@ -188,6 +239,10 @@ type DrawingProps = {
   label: string // what the drawing shows, in words, for screen readers
   times: number[]
   values: number[]
+  lows: number[] // the lowest and the highest reading of each bucket; empty when they were not asked for
+  highs: number[]
+  samples: LabSample[]
+  shades: Shade[]
   states: SeriesStates | null // the states to draw in place of the line; null for a chart of numbers
   period: Period
   width: number
@@ -207,7 +262,7 @@ type DrawingProps = {
 // React writes the elements, like everywhere else on the page.
 // This part is the same for numbers and for text: the time axis, the pointer and the keys, the stretch dragged
 // over and the time pointed at. What goes in the plot is LinePlot's or Lanes's to draw.
-function Drawing({ label, times, values, states, period, width, left, hover, at, bucket, onHover, band, onBand, onZoom, onKeyDown }: DrawingProps) {
+function Drawing({ label, times, values, lows, highs, samples, shades, states, period, width, left, hover, at, bucket, onHover, band, onBand, onZoom, onKeyDown }: DrawingProps) {
   // Where the drag that is going on began, in pixels from the left edge of the drawing; null while none is.
   // Only this chart needs to know, so it is state of its own; the stretch dragged over goes to the PlotWindow.
   const [anchor, setAnchor] = useState<number | null>(null)
@@ -218,7 +273,7 @@ function Drawing({ label, times, values, states, period, width, left, hover, at,
 
   // A scale is a function from a value to a position in pixels: x from a time to how far right
   const x = scaleTime().domain([period.start, period.end]).range([left, right])
-  const timeTicks = x.ticks(Math.max(2, Math.floor((right - left) / 110))) // a label every 110 pixels or so
+  const timeTicks = ticksOf(period.start, period.end, Math.max(2, Math.floor((right - left) / 110))) // a label every 110 pixels or so
 
   // how far right the pointer is inside the drawing, in pixels
   const place = (event: PointerEvent<SVGSVGElement>) => event.clientX - event.currentTarget.getBoundingClientRect().left
@@ -274,6 +329,12 @@ function Drawing({ label, times, values, states, period, width, left, hover, at,
       onBlur={() => onHover(null)}
     >
       {/* what comes first is drawn underneath: the stretch dragged over and the time pointed at lie under the readings */}
+      {shades.map(({ id, start, end, severity, chosen }) => {
+        const from = Math.max(x(start), left)
+        const to = Math.min(x(end), right)
+        // at least 2 pixels wide, like the bars of the states: a short event is not lost in a long stretch of time
+        return to >= left && from <= right && <rect key={id} className={`chart-shade chart-shade--${severity}${chosen ? ' chart-shade--chosen' : ''}`} x={from} y={MARGIN.top} width={Math.max(to - from, 2)} height={bottom - MARGIN.top} />
+      })}
       {band && <rect className="chart-band" x={x(band[0])} y={MARGIN.top} width={x(band[1]) - x(band[0])} height={bottom - MARGIN.top} />}
       {timeTicks.map((tick) => (
         <text key={tick.getTime()} className="chart-tick" x={x(tick)} y={height - 6} textAnchor="middle">
@@ -284,7 +345,7 @@ function Drawing({ label, times, values, states, period, width, left, hover, at,
         <line className="chart-crosshair" x1={x(hover)} x2={x(hover)} y1={MARGIN.top} y2={bottom} />
       )}
       {states === null ? (
-        <LinePlot x={x} times={times} values={values} everyMs={period.everyMs} left={left} right={right} bottom={bottom} at={at} />
+        <LinePlot x={x} times={times} values={values} lows={lows} highs={highs} samples={samples} everyMs={period.everyMs} left={left} right={right} bottom={bottom} at={at} />
       ) : (
         <Lanes x={x} states={states} period={period} left={left} right={right} at={bucket} />
       )}
@@ -296,6 +357,9 @@ type LinePlotProps = {
   x: TimeScale
   times: number[]
   values: number[]
+  lows: number[]
+  highs: number[]
+  samples: LabSample[]
   everyMs: number
   left: number // the edges of the plot inside the drawing, in pixels
   right: number
@@ -303,11 +367,17 @@ type LinePlotProps = {
   at: number // the bucket pointed at; -1 for none
 }
 
-// The numbers of a stream: the value axis with its grid, the line, and a dot on the bucket pointed at
-function LinePlot({ x, times, values, everyMs, left, right, bottom, at }: LinePlotProps) {
+// Half the width of the diamond of a lab result, in pixels
+const DIAMOND = 5.5
+
+// The numbers of a stream: the value axis with its grid, a pale band from the lowest to the highest reading of each
+// bucket (a spike shorter than a bucket shows there and not in the line), the line, the lab results as diamonds,
+// hollow where the lab found less than it can measure, and a dot on the bucket pointed at
+function LinePlot({ x, times, values, lows, highs, samples, everyMs, left, right, bottom, at }: LinePlotProps) {
   // y is the scale from a reading to how far down it is. In SVG y counts from the top, so its range runs from the
   // bottom of the plot up to its top.
-  const [low = 0, high = 0] = extent(values) // the smallest and the largest value
+  const clip = useId() // names the edges of the plot, which cut off a band that goes beyond the axis
+  const [low, high] = valueDomain(values, samples, lows, highs)
   const pad = low === high ? Math.abs(low) * 0.1 || 1 : 0 // a stream that never changes still needs some height to be drawn in
   const y = scaleLinear().domain([low - pad, high + pad]).nice(4).range([bottom, MARGIN.top]) // nice() widens the domain to round numbers
 
@@ -321,6 +391,14 @@ function LinePlot({ x, times, values, everyMs, left, right, bottom, at }: LinePl
     .defined((point) => point.value !== null)
     .x((point) => x(point.time))
     .y((point) => y(point.value ?? 0))
+  const spread = lows.length === times.length && highs.length === times.length && times.length > 0
+  const gapped = withGaps(times, values, everyMs)
+  const place = new Map(times.map((time, index) => [time, index])) // where in lows and highs a point of the line is
+  const drawBand = area<LinePoint>()
+    .defined((point) => point.value !== null)
+    .x((point) => x(point.time))
+    .y0((point) => y(lows[place.get(point.time) ?? 0]))
+    .y1((point) => y(highs[place.get(point.time) ?? 0]))
 
   return (
     // <> groups elements without adding one of its own
@@ -335,7 +413,23 @@ function LinePlot({ x, times, values, everyMs, left, right, bottom, at }: LinePl
         </g>
       ))}
       <line className="chart-grid" x1={left} x2={right} y1={bottom} y2={bottom} />
-      <path className="chart-line" d={draw(withGaps(times, values, everyMs)) ?? ''} />
+      {spread && (
+        <>
+          <clipPath id={clip}>
+            <rect x={left} y={MARGIN.top} width={right - left} height={bottom - MARGIN.top} />
+          </clipPath>
+          <path className="chart-spread" clipPath={`url(#${clip})`} d={drawBand(gapped) ?? ''} />
+        </>
+      )}
+      <path className="chart-line" d={draw(gapped) ?? ''} />
+      {samples.map((sample) => {
+        const [cx, cy] = [x(Date.parse(sample.time)), y(sample.value)]
+        return (
+          <path key={sample.time} className={`chart-lab${sample.below ? ' chart-lab--below' : ''}`} d={`M${cx},${cy - DIAMOND}L${cx + DIAMOND},${cy}L${cx},${cy + DIAMOND}L${cx - DIAMOND},${cy}Z`}>
+            <title>{`Lab: ${sample.below ? 'less than ' : ''}${readoutValue(sample.value)}, ${shortTime(Date.parse(sample.time))}`}</title>
+          </path>
+        )
+      })}
       {at >= 0 && <circle className="chart-dot" cx={x(times[at])} cy={y(values[at])} r={4} />}
     </>
   )

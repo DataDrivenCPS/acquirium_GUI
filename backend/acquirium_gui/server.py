@@ -1,21 +1,27 @@
 import logging
 import threading
+import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, Query, Request
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 import acquirium as acquirium_lib
 from acquirium_gui.config import load_config
 from acquirium_gui.drivers import live_drivers
+from acquirium_gui.events import event_context, find_events
+from acquirium_gui.export import csv_rows
 import acquirium_gui.settings as settings_store
 from acquirium_gui.settings import SETTINGS_FILE, Settings
+from acquirium_gui.lab import lab_check, lab_samples
 from acquirium_gui.query_builder import QuerySpec, ResolveRequest, ResultOptions, query_attributes, resolve_text, run_query, run_streams, to_python
 from acquirium_gui.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
 from acquirium_gui.series import MAX_SERIES, RangeError, stream_series
+from acquirium_gui.site import EMPTY, Site, choices, load_site, named
 from acquirium_gui.streams import has_streams, live_streams
 from acquirium_gui.graph import matched_graph
 
@@ -32,6 +38,7 @@ LOCAL_CONFIG_FILE = "acquirium.toml"
 class StartupOptions:
     address: str | None = None
     config: str | None = None
+    site: str | None = None  # path to a site profile (see site.py); without one the page knows only the plant model
 
 # Set by the launcher before the app starts; the lifespan reads it on startup
 startup_options = StartupOptions()
@@ -53,6 +60,7 @@ SETTINGS_PATH = SETTINGS_FILE
 acq = None
 config = None
 attached = False
+site: Site = EMPTY  # the site profile in use
 
 # Held while settings are written and then put in force, so two requests at once cannot leave the file and the running settings disagreeing
 _settings_lock = threading.Lock()
@@ -68,8 +76,10 @@ def save_settings():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global acq, config, attached
+    global acq, config, attached, site
     load_settings()
+    site = load_site(startup_options.site) if startup_options.site else EMPTY  # first: a bad profile stops the start
+    _catalog.clear()
     address, config_path = resolve_startup(startup_options)
     if address:
         config = None
@@ -156,7 +166,8 @@ def reset_settings():
 # readings out (every stream then has none) and answers much sooner: the page shows that list while it waits
 @app.get("/streams")
 def streams(readings: bool = True):
-    return live_or_sample("streams", live_streams(acq, readings=readings), SAMPLE_STREAMS)
+    streams = live_streams(acq, readings=readings)
+    return live_or_sample("streams", streams if site is EMPTY else named(acq, site, streams), SAMPLE_STREAMS)
 
 # The streams to plot (their point identifiers) and the window of time: a named range counted back from their
 # newest reading (a key of series.RANGES; the last day when nothing is given), or a start and an end. The start
@@ -166,6 +177,7 @@ class SeriesRequest(BaseModel):
     range: Literal["day", "week", "month", "year"] | None = None
     start: AwareDatetime | None = None
     end: AwareDatetime | None = None
+    spread: bool = False  # also the lowest and highest reading of each bucket, and lab results one by one
 
     # runs once the fields above have passed their own checks
     @model_validator(mode="after")
@@ -183,9 +195,85 @@ class SeriesRequest(BaseModel):
 def streams_series(request: SeriesRequest):
     window = (request.start, request.end) if request.start is not None else None
     try:
-        return stream_series(acq, request.points, request.range or "day", window)
+        answer = stream_series(acq, request.points, request.range or "day", window, **({"spread": True} if request.spread else {}))
     except RangeError as error:
         return rejected(error)
+    if request.spread and site.lab is not None:
+        lab = [stream["point"] for stream in catalog() if stream["lab"] and stream["point"] in request.points]
+        samples = lab_samples(acq, lab, datetime.fromisoformat(answer["start"]), datetime.fromisoformat(answer["end"])) if lab else {}
+        for line in answer["series"]:
+            line["samples"] = samples.get(line["point"])
+    return answer
+
+# ---------- the Plant trends page ----------
+
+# The list of streams without readings, as named() gives it, kept for a minute: every request of the Plant trends
+# page needs it to know what a stream is, and the plant model rarely changes
+CATALOG_SECONDS = 60
+_catalog: dict = {}
+
+def catalog() -> list[dict]:
+    if not _catalog or time.monotonic() - _catalog["at"] > CATALOG_SECONDS:
+        _catalog.update(at=time.monotonic(), streams=named(acq, site, live_streams(acq, readings=False)))
+    return _catalog["streams"]
+
+# What the page needs to know about the plant before anything is picked: its name and clock, the places and the
+# parameters to pick streams by, ready-made selections, and what the site profile makes possible
+@app.get("/site")
+def get_site():
+    return {"name": site.name, "timezone": site.timezone, "clock": site.clock, **choices(site, catalog()),
+            "views": [view.model_dump(by_alias=True) for view in site.views],
+            "opening": {"from": site.opening.start, "to": site.opening.end} if site.opening else None,
+            "events": bool(site.rules or site.gaps or site.notes.folders), "lab": site.lab is not None}
+
+# A stretch of time, with its time zone
+class Window(BaseModel):
+    start: AwareDatetime
+    end: AwareDatetime
+
+    @model_validator(mode="after")
+    def in_order(self):
+        if not self.start < self.end:
+            raise ValueError("start must be before end")
+        return self
+
+# What happened in a stretch of time: the alarms of the site profile, gaps in the recording, and operator notes
+@app.post("/events")
+def events(window: Window):
+    return find_events(acq, site, catalog(), window.start, window.end)
+
+class ContextRequest(Window):
+    rule: str
+
+# What the signals that matter for an alarm read before, during and after it
+@app.post("/events/context")
+def events_context(request: ContextRequest):
+    return {"signals": event_context(acq, site, catalog(), request.rule, request.start, request.end)}
+
+# Every lab result in a stretch of time beside what the sensor of the same place read then
+@app.post("/lab/check")
+def get_lab_check(window: Window):
+    try:
+        return lab_check(acq, site, catalog(), window.start, window.end)
+    except ValueError as error:  # no [lab] in the profile
+        return rejected(error)
+
+# The readings of the chosen streams as a CSV file. A GET, so that a plain link downloads it. every: the seconds of a
+# bucket to write the mean of; every single reading without it.
+@app.get("/streams/export")
+def export_streams(start: AwareDatetime, end: AwareDatetime, point: list[str] = Query(min_length=1, max_length=MAX_SERIES),
+                   every: int | None = Query(default=None, ge=1, le=86400)):
+    if not start < end:
+        return rejected(ValueError("start must be before end"))
+    known = {stream["point"]: stream for stream in catalog()}
+    unknown = [one for one in point if one not in known]
+    if unknown:
+        return rejected(ValueError(f"Not a stream: {', '.join(unknown)}"))
+    name = f"{(site.name or 'acquirium').replace(' ', '-').lower()}_{start:%Y-%m-%d}_{end:%Y-%m-%d}.csv"
+    if every:  # a bucket starts on a multiple of its size
+        start = start.fromtimestamp(start.timestamp() // every * every, start.tzinfo)
+    return StreamingResponse(csv_rows(acq, [known[one] for one in point], start, end, every, site.timezone),
+                             media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 # Lists the drivers Acquirium is running; sample drivers while it runs none
 @app.get("/drivers")

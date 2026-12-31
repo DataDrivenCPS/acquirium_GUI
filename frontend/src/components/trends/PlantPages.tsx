@@ -1,0 +1,90 @@
+import { useCallback, useState } from 'react'
+import type { EventsResponse, LabCheckResponse, PlantEvent, Site, SiteView, StreamsResponse } from '../../api/types'
+import { useDebouncedPost } from '../../hooks/useDebouncedPost'
+import { usePolledJson } from '../../hooks/usePolledJson'
+import { toBoxTime, windowBetween } from '../plot/chart'
+import AlarmsView from './AlarmsView'
+import LabView from './LabView'
+import { sameSpan, type Span } from './period'
+import { pointsOf } from './picker'
+import { aroundEvent } from './span'
+import TrendsView, { type Opening } from './TrendsView'
+import './Trends.css'
+
+// The pages made of the site profile: tabs of the sidebar
+export type PlantView = 'trends' | 'alarms' | 'lab'
+
+type PlantPagesProps = {
+  site: Site
+  view: string // the tab that is selected, one of these or another
+  onView: (view: PlantView) => void // go to one of the pages
+}
+
+// The three pages about the plant: Plant trends, Alarms and Lab check, each the panel of its tab. They are together
+// because they look at the same stretch of time: another range on one page is the range of all. A zoom into the plot
+// is only a closer look and changes no other page. An event or a lab stream can be sent to the plot, and an event
+// over the plot to the Alarms page.
+// What there is to pick, what counts as an event and which lab results exist all come from the backend's site
+// profile (GET /api/site): nothing here is about one plant.
+function PlantPages({ site, view, onView }: PlantPagesProps) {
+  // only the list: these pages need no newest readings, which take the backend long to read
+  const streams = usePolledJson<StreamsResponse>('/api/streams?readings=false')
+  const [picked, setPicked] = useState<string[] | null>(null) // null until something was picked: the first view is shown
+  const [span, setSpan] = useState<Span | null>(() => site.opening && windowBetween(site.opening.from, site.opening.to))
+  const [opening, setOpening] = useState<Opening>({ number: 0, choice: site.opening ?? { range: 'week' } })
+  const [event, setEvent] = useState<PlantEvent | null>(null) // the event chosen on the Alarms page
+  // The Alarms and the Lab check page ask the backend from the first time they are opened
+  const [opened, setOpened] = useState({ alarms: false, lab: false })
+  if ((view === 'alarms' || view === 'lab') && !opened[view]) setOpened({ ...opened, [view]: true })
+  const events = useDebouncedPost<EventsResponse>('/api/events', opened.alarms && site.events ? span : null)
+  const check = useDebouncedPost<LabCheckResponse>('/api/lab/check', opened.lab && site.lab ? span : null)
+
+  const listed = streams.state === 'ok' ? streams.data.streams : []
+  const points = picked ?? (site.views.length > 0 ? pointsOf(site.views[0], listed) : [])
+
+  // Another range, from a page without a plot: the plot opens anew over it
+  const range = (from: string, to: string, zoomedTo?: Opening['zoomedTo']) => {
+    setSpan(windowBetween(from, to))
+    setOpening({ number: opening.number + 1, choice: { from, to }, zoomedTo })
+    if (!zoomedTo) setEvent(null) // the event may not be in the new range
+  }
+  const onSpan = useCallback((next: Span) => setSpan((now) => (sameSpan(now, next) ? now : next)), [])
+  // The plot, with these streams over the range there is and, for an event, zoomed to it
+  const plot = (chosen: string[], around?: [start: number, end: number]) => {
+    setPicked(chosen)
+    if (span) range(toBoxTime(Date.parse(span.start)), toBoxTime(Date.parse(span.end)), around && { from: toBoxTime(around[0]), to: toBoxTime(around[1]) })
+    onView('trends')
+  }
+  const show = (chosen: SiteView) => {
+    setPicked(pointsOf(chosen, listed))
+    if (chosen.from !== null && chosen.to !== null) range(chosen.from, chosen.to)
+  }
+
+  return (
+    <>
+      <div role="tabpanel" id="panel-trends" aria-labelledby="tab-trends" hidden={view !== 'trends'}>
+        <TrendsView
+          site={site}
+          streams={streams}
+          picked={points}
+          onPick={setPicked}
+          opening={opening}
+          onView={show}
+          onSpan={onSpan}
+          onDetails={(one) => {
+            setEvent(one)
+            onView('alarms')
+          }}
+        />
+      </div>
+      <div role="tabpanel" id="panel-alarms" aria-labelledby="tab-alarms" hidden={view !== 'alarms'}>
+        {opened.alarms && <AlarmsView span={span} onSpan={range} events={events} chosen={event} onChoose={setEvent} onPlot={(one, chosen) => plot(chosen, aroundEvent(one))} />}
+      </div>
+      <div role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" hidden={view !== 'lab'}>
+        {opened.lab && <LabView site={site} span={span} onSpan={range} check={check} onPlot={(chosen) => plot(chosen)} />}
+      </div>
+    </>
+  )
+}
+
+export default PlantPages

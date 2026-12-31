@@ -23,6 +23,14 @@ npm install
 npm run dev
 ```
 
+### With a site profile
+
+A site profile tells the GUI about one plant what Acquirium's model does not say: the names operators use, what counts as an alarm, where their notes and lab results are. With one, the GUI opens on the **Plant trends** page. Start from a copy of [`backend/sites/example.toml`](backend/sites/example.toml).
+
+```bash
+npm run dev -- --address http://127.0.0.1:8000 --port 8001 --site sites/example.toml
+```
+
 ## Build a release
 
 ```bash

@@ -50,12 +50,14 @@ Windows notes:
 
 ```
 src/
-  App.tsx, App.css      header (menu button, title, Status and Settings buttons) over the sidebar and four tab panels:
-                        the operator grid (Streams | Graph, Query builder | Python, Query results, Drivers), the
+  App.tsx, App.css      header (menu button, title, Status and Settings buttons) over the sidebar and its tab panels:
+                        the operator grid (Streams | Graph, Query builder | Python, Query results, Drivers), the pages about the plant, the
                         Streams page, the Dashboard and the docs. App keeps the dashboards and their plots:
                         the Streams page adds a plot to one, the Dashboard page shows them
   api/types.ts          shapes of the backend's JSON; keep in sync with backend/acquirium_gui/server.py
   api/http.ts           postJson / putJson: send JSON, throw ApiError with a readable message (and candidates)
+  clock.ts              the clock times are shown on: this computer's zone, or the one the site profile names. App sets it;
+                        chart.ts and format.ts use it, so write a time with them and not with Date
   format.ts             formatValue, formatTime, localName, unitName
   hooks/                usePolledJson (GET, and again after each answer once the Refresh Rate setting has passed, 1 minute
                         by default; components asking for the same URL share one poll; a null URL asks nothing),
@@ -83,6 +85,18 @@ src/
                         backend sends a mean per bucket of time (/api/streams/series).
                         d3 does the arithmetic (scales, ticks, the line's path) and React writes the SVG; chart.ts
                         has the calculations that need no drawing
+                        With its `detail` prop (Plant trends) it also draws a pale band from the lowest to the highest reading,
+                        lab results as diamonds in the chart of their sensor, and stretches of time to shade, and it has
+                        room for what a page adds over and under the charts (PlotDetail)
+    trends/             the pages about the plant, for operators: Plant trends, Alarms and Lab check. PlantPages holds
+                        what they share: one stretch of time (a zoom into the plot changes no other page), the picked
+                        streams, and the way from an event or a lab stream to the plot and back.
+                        TrendsView: PickerGrid (a grid of parameters by places; picker.ts has the arithmetic) and the Plot
+                        window with EventTrack over it (what happened, on the same time axis), EventPeek (a few words about
+                        the mark that was clicked) and ExportCsv. AlarmsView: the list of events beside EventDetails.
+                        LabView: sensors against the lab (labSummary.ts). RangeBar sets the range where there is no plot.
+                        Everything comes from the backend's site profile (GET /api/site), so nothing in this folder is about
+                        one plant. The GUI opens on Plant trends when there is a profile, and only then has the other two
     dashboard/          Dashboard page: several dashboards to switch between, make and delete. The Plot window adds
                         to one from its title bar (a list of the dashboards, a name box and Add as plot, or Add as
                         gauges). A dashboard shows its gauges in one block (GaugeWindow, Gauge: the newest reading of

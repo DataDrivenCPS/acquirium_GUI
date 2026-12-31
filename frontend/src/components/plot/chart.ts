@@ -1,5 +1,6 @@
-import { bisectRight, median, timeDay, timeFormat, timeMinute, timeMonth, timeYear } from 'd3'
-import type { SeriesRange, SeriesStates } from '../../api/types'
+import { bisectRight, extent, median, scaleUtc, utcDay, utcFormat, utcMinute, utcMonth, utcYear } from 'd3'
+import type { LabSample, SeriesRange, SeriesStates } from '../../api/types'
+import { clockZone, fromWall, toWall } from '../../clock'
 import { formatTime } from '../../format'
 
 // The small calculations behind a chart (SeriesChart.tsx), apart from the drawing so that they can be tested alone.
@@ -151,23 +152,30 @@ export function bucketName(seconds: number): string {
   return seconds === size ? `one ${one}` : `${seconds / size} ${many}`
 }
 
-// timeFormat makes a function that writes a date in a given pattern: %H:%M is 09:30, %b %d is Dec 15
-const TO_THE_SECOND = timeFormat('%H:%M:%S')
-const TIME_OF_DAY = timeFormat('%H:%M')
-const DAY = timeFormat('%b %d')
-const MONTH = timeFormat('%b')
-const YEAR = timeFormat('%Y')
+// utcFormat makes a function that writes a date in a given pattern: %H:%M is 09:30, %b %d is Dec 15
+const TO_THE_SECOND = utcFormat('%H:%M:%S')
+const TIME_OF_DAY = utcFormat('%H:%M')
+const DAY = utcFormat('%b %d')
+const MONTH = utcFormat('%b')
+const YEAR = utcFormat('%Y')
 
-// The label of a tick on the time axis, in this computer's time zone: the time of day (with its seconds inside a
+// The round times to write under a chart that shows start to end, about `count` of them: round on the plant's clock
+// (see clock.ts), so midnight is the plant's midnight
+export function timeTicks(start: number, end: number, count: number): Date[] {
+  return scaleUtc().domain([toWall(start), toWall(end)]).ticks(count).map((wall) => new Date(fromWall(wall.getTime())))
+}
+
+// The label of a tick on the time axis, on the plant's clock: the time of day (with its seconds inside a
 // minute, which only a range of a few minutes has ticks for), but the date at midnight, the month on its first
 // day and the year on the first of January. A day's axis then reads 18:00, 21:00, Dec 15, 03:00 and a year's reads
 // Nov, Dec, 2026, Feb.
-export function tickLabel(date: Date): string {
-  // timeDay.floor(date) is the midnight before `date`; when that is earlier, `date` is inside a day
-  if (timeMinute.floor(date) < date) return TO_THE_SECOND(date)
-  if (timeDay.floor(date) < date) return TIME_OF_DAY(date)
-  if (timeMonth.floor(date) < date) return DAY(date)
-  if (timeYear.floor(date) < date) return MONTH(date)
+export function tickLabel(time: Date): string {
+  const date = new Date(toWall(time.getTime()))
+  // utcDay.floor(date) is the midnight before `date`; when that is earlier, `date` is inside a day
+  if (utcMinute.floor(date) < date) return TO_THE_SECOND(date)
+  if (utcDay.floor(date) < date) return TIME_OF_DAY(date)
+  if (utcMonth.floor(date) < date) return DAY(date)
+  if (utcYear.floor(date) < date) return MONTH(date)
   return YEAR(date)
 }
 
@@ -178,13 +186,13 @@ export function readoutValue(value: number): string {
   return value.toLocaleString('en-US', digits)
 }
 
-// A time as 'YYYY-MM-DD HH:MM' in timeZone (default: this computer's time zone); with its seconds when asked
-export function shortTime(time: number, timeZone?: string, seconds = false): string {
+// A time as 'YYYY-MM-DD HH:MM' in timeZone (default: the plant's clock); with its seconds when asked
+export function shortTime(time: number, timeZone: string | undefined = clockZone(), seconds = false): string {
   return formatTime(new Date(time).toISOString(), timeZone).slice(0, seconds ? 19 : 16)
 }
 
 // A time as the text a date-and-time box holds (<input type="datetime-local">): '2026-12-15T09:03', to the minute,
-// with no time zone, because the box shows the time of this computer
+// with no time zone: the box shows the plant's clock
 export function toBoxTime(time: number, timeZone?: string): string {
   return shortTime(time, timeZone).replace(' ', 'T')
 }
@@ -192,9 +200,31 @@ export function toBoxTime(time: number, timeZone?: string): string {
 // The stretch of time between what the From and To boxes hold, as the start and the end the backend takes
 // (ISO 8601, with the time zone). null while a box is empty, or while From is not before To.
 export function windowBetween(from: string, to: string): { start: string; end: string } | null {
-  const start = new Date(from) // text with no time zone is read as this computer's time, which is what was typed
-  const end = new Date(to)
+  const moment = (text: string) => new Date(fromWall(Date.parse(`${text}Z`))) // what was typed is a time of the plant's clock
+  const start = moment(from)
+  const end = moment(to)
   // an empty or unfinished box gives a date that is not a number; no comparison with it is true
   if (!(start < end)) return null
   return { start: start.toISOString(), end: end.toISOString() }
+}
+
+// The ends of the value axis for the means of a stream, its lab results, and the lowest and highest reading of each
+// bucket. The extremes widen the axis by at most the height of what is there without them: one wild reading would
+// otherwise press the whole line flat. What lies beyond is cut off at the edge of the plot.
+export function valueDomain(values: number[], samples: LabSample[] = [], lows: number[] = [], highs: number[] = []): [low: number, high: number] {
+  const [low = 0, high = 0] = extent([...values, ...samples.map((sample) => sample.value)])
+  const room = high - low || Math.abs(high) || 1
+  const [lowest = low] = extent(lows)
+  const highest = extent(highs)[1] ?? high
+  return [Math.max(Math.min(low, lowest), low - room), Math.min(Math.max(high, highest), high + room)]
+}
+
+// The lab result nearest to a time, when it is no further away than `within`; null for none
+export function sampleNear(samples: LabSample[], time: number, within: number): LabSample | null {
+  let best: LabSample | null = null
+  for (const sample of samples) {
+    const away = Math.abs(Date.parse(sample.time) - time)
+    if (away <= within && (best === null || away < Math.abs(Date.parse(best.time) - time))) best = sample
+  }
+  return best
 }

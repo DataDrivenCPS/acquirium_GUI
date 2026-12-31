@@ -13,7 +13,7 @@ const COLUMNS: Column<Driver>[] = [
     cell: (d) => <span className={d.status.startsWith('failed') ? 'text-error' : undefined}>{d.status}</span>,
   },
   { header: 'Interval (s)', cell: (d) => d.interval, numeric: true },
-  { header: 'Started (local time)', cell: (d) => formatTime(d.started_at) },
+  { header: 'Started (local time)', cell: (d) => formatTime(d.started_at, Intl.DateTimeFormat().resolvedOptions().timeZone) },
   { header: 'Spec', cell: (d) => <code>{d.spec}</code> },
 ]
 

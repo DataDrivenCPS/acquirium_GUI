@@ -1,0 +1,69 @@
+# An example of a site profile, for a plant that does not exist: python -m acquirium_gui --site sites/example.toml
+#
+# Everything about a plant that the GUI's code must not know by itself. What each table means is in
+# acquirium_gui/site.py. A profile can hold details that are not for everyone, so keep yours out of a public repository.
+
+name = "Example plant"
+# A control system that writes its own clock without a zone is stored as if it were UTC; showing UTC shows that clock
+timezone = "UTC"
+clock = "Plant clock"
+# Where the plant model keeps the name a signal has in the control system
+name_predicate = "urn:acquirium#hasColumn"
+# The number of a unit in such a name: 'Filter-2 Flow (GPM)' is of filter 2
+number = '^Filter-(\d)\b'
+# Signals the picker leaves out
+hide = ['^Set ', '^Spare']
+
+# ---------- places, in the order the water passes them ----------
+
+[[locations]]
+id = "influent"
+label = "Influent"
+match = ['^Inlet']
+
+[[locations]]
+id = "filter"
+label = "Filter"
+match = ['^Filter']
+
+# ---------- parameters ----------
+
+[[parameters]]
+id = "flow"
+label = "Flow"
+match = ['Flow \(GPM\)']
+
+[[parameters]]
+id = "pressure"
+label = "Pressure"
+match = ['Pressure \(psi\)']
+
+[[parameters]]
+id = "state"
+label = "Operating state"
+group = "Equipment"
+match = ['State$']
+
+# ---------- names the patterns do not get right ----------
+
+[signals."Inlet Shutoff State"]
+label = "Inlet valve"
+
+# ---------- ready-made selections ----------
+
+[[views]]
+label = "Filter fouling"
+pick = [{ parameter = "pressure", locations = ["filter"] }, { parameter = "flow", locations = ["filter"] }]
+
+# ---------- alarms ----------
+
+[[rules]]
+id = "filter_pressure"
+label = "Filter pressure high"
+severity = "warning"
+why = "The filter is clogging and needs a backwash."
+conditions = [{ signal = "Filter-1 Pressure (psi)", above = 20 }]
+minutes = 10
+merge_minutes = 60
+context = ["Filter-1 Pressure (psi)", "Filter-1 Flow (GPM)"]
+words = 'filter|backwash|pressure'

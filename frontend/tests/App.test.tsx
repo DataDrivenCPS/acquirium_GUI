@@ -2,8 +2,10 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../src/App'
+import { clockName, setClock } from '../src/clock'
 import { CPU, PUMP_STATE } from './support/fixtures'
 import { mockFetch, requestBodies } from './support/mockFetch'
+import { PLANT, SITE } from './support/site'
 
 describe('App', () => {
   beforeEach(() => localStorage.clear()) // the dashboards are kept in the browser (see dashboards.ts)
@@ -162,5 +164,17 @@ describe('App', () => {
     expect(requestBodies(fetchMock, 'POST /api/query/streams')).toEqual([])
     await user.click(screen.getByRole('tab', { name: 'Acquirium GUI' }))
     expect(within(screen.getByRole('region', { name: 'Streams' })).queryAllByRole('row', { selected: true })).toHaveLength(0)
+  })
+
+  it('opens on the Plant trends page, on the clock of the plant, when the backend has a site profile', async () => {
+    mockFetch({ 'GET /api/site': { body: SITE }, 'GET /api/streams?readings=false': { body: { source: 'live', streams: PLANT } } })
+    render(<App />)
+    expect(await screen.findByRole('tab', { name: 'Plant trends', selected: true })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Plant trends' })).toBeInTheDocument()
+    expect(screen.getByText('Test plant')).toBeInTheDocument()
+    expect(clockName()).toBe('SCADA clock')
+    // the pages that only a site profile can fill have a tab now
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Acquirium GUI', 'Plant trends', 'Alarms', 'Lab check', 'Streams', 'Dashboard', 'Documentation'])
+    setClock(null, '') // back to this computer's clock, for the other tests
   })
 })

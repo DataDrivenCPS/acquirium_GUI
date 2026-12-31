@@ -1,3 +1,5 @@
+import { clockZone } from './clock'
+
 // Formatting shared by the windows
 
 // Shown in a cell that has no value
@@ -10,9 +12,9 @@ export function formatValue(value: number | string | null): string {
   return value
 }
 
-// An ISO 8601 time as 'YYYY-MM-DD HH:MM:SS' in timeZone (default: this computer's time zone).
+// An ISO 8601 time as 'YYYY-MM-DD HH:MM:SS' in timeZone (default: the clock of the plant, see clock.ts).
 // The sv-SE (Swedish) locale happens to format dates exactly this way.
-export function formatTime(iso: string | null, timeZone?: string): string {
+export function formatTime(iso: string | null, timeZone: string | undefined = clockZone()): string {
   if (iso === null) return NONE
   return new Date(iso).toLocaleString('sv-SE', { timeZone })
 }
@@ -33,4 +35,10 @@ export function processName(process: string): string {
 export function unitName(unit: string | null): string {
   const name = localName(unit)
   return name === 'UNITLESS' ? 'unitless' : name
+}
+
+// The unit of a stream: as the control system writes it ('GPM') where the site profile gives that, else as the plant
+// model does; '' for none
+export function unitOf(stream: { unit: string | null; unit_name?: string | null }): string {
+  return stream.unit_name ?? (stream.unit === null ? '' : unitName(stream.unit))
 }

@@ -15,6 +15,9 @@ def parse_args(argv=None):
     parser.add_argument("--config", metavar="PATH",
         help="Acquirium TOML config, absolute or relative to the working directory (backend/); "
              "defaults to acquirium.toml there if it exists, otherwise Acquirium's built-in defaults")
+    parser.add_argument("--site", metavar="PATH",
+        help="site profile (TOML) with the places, names, alarm rules, notes and lab results of the plant, "
+             "absolute or relative to the working directory; sites/example.toml shows the form")
     parser.add_argument("--host", default="127.0.0.1", help="interface to listen on (default: %(default)s)")
     parser.add_argument("--port", type=int, default=8008, help="port to listen on (default: %(default)s)")
     parser.add_argument("--dist", type=Path, metavar="PATH",
@@ -23,7 +26,7 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
-    server.startup_options = server.StartupOptions(address=args.address, config=args.config)
+    server.startup_options = server.StartupOptions(address=args.address, config=args.config, site=args.site)
     web = create_web_app(args.dist or server.DEFAULT_DIST)
     uvicorn.run(web, host=args.host, port=args.port)
 

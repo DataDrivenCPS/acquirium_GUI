@@ -1,0 +1,347 @@
+/* The pages about the plant (Plant trends, Alarms, Lab check): their blocks below each other */
+.plant-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14px;
+
+  h3,
+  h4 {
+    margin: 0;
+    color: var(--text-h);
+    font-size: 14px;
+    font-weight: 600;
+  }
+}
+
+/* the range of a page without a plot */
+.range-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+/* the Alarms page: the list, and beside it the event that is chosen; below each other on a narrow screen */
+.alarms-columns {
+  display: grid;
+  grid-template-columns: minmax(380px, 2fr) minmax(0, 3fr);
+  gap: 12px;
+  align-items: start;
+
+  /* the list scrolls in its block, so the event stays beside it (150px: the page header, the range and the title) */
+  .window--events .window-body {
+    max-height: calc(100svh - 170px);
+  }
+
+  > .window {
+    grid-area: auto !important; /* a block names its own cell, which this grid does not have */
+  }
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.trends-views {
+  margin-bottom: 8px;
+}
+
+/* ---- the grid of parameters and places ---- */
+
+.picker-scroll {
+  max-height: 30svh;
+  overflow: auto;
+}
+
+.picker {
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.4;
+
+  th,
+  td {
+    padding: 1px 2px;
+    text-align: center;
+  }
+
+  th[scope='row'] {
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  thead th,
+  thead td {
+    position: sticky; /* the places stay in view while the parameters scroll */
+    top: 0;
+    z-index: 1;
+    background: var(--bg);
+  }
+}
+
+.picker-group {
+  padding-top: 6px;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left !important;
+}
+
+/* the name of a row or a column: text that is a button */
+.picker-head {
+  padding: 2px 8px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-h);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--code-bg);
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--text-h);
+    color: var(--bg);
+  }
+}
+
+.picker-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 58px;
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+
+  &:hover:not([aria-pressed='true']) {
+    background: var(--code-bg);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--text-h);
+    background: var(--text-h);
+    color: var(--bg);
+  }
+
+  &[aria-pressed='mixed'] {
+    border-color: var(--text-h);
+    border-style: dashed;
+  }
+}
+
+.picker-detail {
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.picker-key {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+/* ---- the track of what happened ---- */
+
+.track {
+  margin: 8px 0 4px;
+}
+
+.track-row {
+  display: flex;
+  gap: 8px;
+  height: 18px;
+  font-size: 11.5px;
+  line-height: 18px;
+}
+
+.track-name {
+  flex: none;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the sign of a kind of event: its shape and its name say what it is, the color only repeats it */
+.track-sign {
+  font-size: 10px;
+}
+
+.track-sign--alarm {
+  color: #dc3c3d;
+}
+
+.track-sign--warning {
+  color: #d08a00;
+}
+
+.track-line {
+  position: relative;
+  flex: 1;
+  border-bottom: 1px solid var(--border);
+}
+
+.track-bar,
+.track-note {
+  position: absolute;
+  top: 3px;
+  height: 12px;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.track-bar--alarm {
+  background: #dc3c3d;
+}
+
+.track-bar--warning {
+  background: #fbb315;
+}
+
+.track-bar--info {
+  background: var(--text);
+  opacity: 0.45;
+}
+
+.track-bar[aria-pressed='true'],
+.track-bar:hover {
+  outline: 2px solid var(--text-h);
+  outline-offset: 1px;
+}
+
+.track-note {
+  width: 5px;
+  margin-inline-start: -2px;
+  background: var(--text-h);
+  opacity: 0.55;
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+/* ---- one event ---- */
+
+.event-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--text);
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+  }
+
+  time {
+    color: var(--text-h);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.event-details--alarm {
+  border-inline-start-color: #dc3c3d;
+}
+
+.event-details--warning {
+  border-inline-start-color: #fbb315;
+}
+
+.event-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: pre-line; /* a note keeps its own lines */
+}
+
+.event-note-text {
+  white-space: pre-line;
+}
+
+/* a note that is about this kind of event, and not just from around the same time */
+.event-note--match {
+  color: var(--text-h);
+}
+
+.event-signals {
+  overflow-x: auto;
+}
+
+/* a few words about what was clicked over the charts */
+.event-peek {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px 0 10px;
+  padding: 6px 10px;
+  border-inline-start: 4px solid var(--text);
+  background: var(--code-bg);
+  font-size: 13px;
+  line-height: 1.5;
+
+  strong,
+  time {
+    color: var(--text-h);
+  }
+}
+
+.event-peek--alarm {
+  border-inline-start-color: #dc3c3d;
+}
+
+.event-peek--warning {
+  border-inline-start-color: #fbb315;
+}
+
+.event-peek-buttons {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+}
+
+/* ---- export ---- */
+
+.export-csv {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  select {
+    font: inherit;
+    font-size: 13px;
+  }
+}
+
+.export-link {
+  padding: 2px 10px;
+  border: 1px solid var(--text-h);
+  border-radius: 4px;
+  color: var(--text-h);
+  font-size: 13px;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--code-bg);
+  }
+}

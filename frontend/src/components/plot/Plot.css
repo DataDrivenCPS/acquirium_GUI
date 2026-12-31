@@ -1,11 +1,15 @@
 /* The Plot window: one small chart per picked stream, stacked */
 .window--plot {
   --series: #257de0; /* the color of the lines */
+  --lab: #eb6834; /* of lab results */
+  --alarm: #dc3c3d;
+  --warning: #fbb315;
 }
 
 @media (prefers-color-scheme: dark) {
   .window--plot {
     --series: #338ced;
+    --lab: #d95926;
   }
 }
 
@@ -187,4 +191,71 @@
   align-items: center;
   justify-content: center;
   height: 112px;
+}
+
+/* from the lowest to the highest reading of each bucket, behind the line of the means */
+.chart-spread {
+  fill: var(--series);
+  fill-opacity: 0.18;
+  stroke: none;
+}
+
+/* a lab result: a diamond in the second color, with a ring in the page's color that keeps it apart from the line;
+   hollow for one under what the lab can detect */
+.chart-lab {
+  fill: var(--lab);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+}
+
+.chart-lab--below {
+  fill: var(--bg);
+  stroke: var(--lab);
+  stroke-width: 2;
+}
+
+/* the same diamond in a line of text */
+.chart-key-lab {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline: 2px;
+  background: var(--lab, #eb6834);
+  transform: rotate(45deg);
+}
+
+.chart-key {
+  font-size: 12px;
+}
+
+.chart-lab-readout {
+  margin-inline-end: 4px;
+}
+
+/* a stretch of time in which something happened (see trends/EventTrack.tsx), washed over every chart */
+.chart-shade {
+  fill-opacity: 0.1;
+  pointer-events: none;
+}
+
+.chart-shade--alarm {
+  fill: var(--alarm);
+}
+
+.chart-shade--warning {
+  fill: var(--warning);
+}
+
+.chart-shade--info {
+  fill: var(--text);
+  fill-opacity: 0.05;
+}
+
+.chart-shade--chosen {
+  fill-opacity: 0.24;
+}
+
+.plot-steps {
+  display: inline-flex;
+  gap: 2px;
 }

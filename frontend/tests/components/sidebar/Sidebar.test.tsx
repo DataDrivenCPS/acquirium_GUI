@@ -31,9 +31,9 @@ describe('Sidebar', () => {
     expect(menu()).toBeVisible()
   })
 
-  it('has the tabs Acquirium GUI, Streams, Dashboard and Documentation, with the GUI selected first', () => {
+  it('has the tabs Acquirium GUI, Plant trends, Streams, Dashboard and Documentation, with the GUI selected first', () => {
     open()
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Acquirium GUI', 'Streams', 'Dashboard', 'Documentation'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Acquirium GUI', 'Plant trends', 'Streams', 'Dashboard', 'Documentation'])
     expect(screen.getByRole('tab', { name: 'Acquirium GUI' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('region', { name: 'Streams' })).toBeVisible()
   })

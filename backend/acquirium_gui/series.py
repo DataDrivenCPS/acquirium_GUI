@@ -33,7 +33,7 @@ MAX_WINDOW = timedelta(days=3660)
 # What a bucket's value is: the mean of its readings
 AGGREGATE = "mean"
 # The most streams one request may ask for
-MAX_SERIES = 24
+MAX_SERIES = 60
 # Seconds to wait for Acquirium before a request fails
 REQUEST_TIMEOUT_S = 60
 # How many streams are read at the same time
@@ -72,7 +72,7 @@ def read_timeseries(address: str, **params: Any) -> list[tuple[datetime, Any]]:
         table = ipc.open_stream(response).read_all()
     return list(zip(table.column("ts").to_pylist(), table.column("value").to_pylist()))
 
-def stream_series(acq: Any, points: list[str], span: str = "day", window: tuple[datetime, datetime] | None = None) -> dict:
+def stream_series(acq: Any, points: list[str], span: str = "day", window: tuple[datetime, datetime] | None = None, spread: bool = False) -> dict:
     """One entry per chosen stream: the start of each bucket of time and the mean of its readings (`times` and
     `values`) and, for its text readings, the states it goes through and the share of each bucket it spends in
     each (`states`, see _states; None for a stream with no text in the window). Every stream gets the same window, so their charts
@@ -84,7 +84,8 @@ def stream_series(acq: Any, points: list[str], span: str = "day", window: tuple[
     at or just before the start asked for. Raises RangeError for a window that cannot be plotted.
 
     A bucket with no number in it is left out, and a point Acquirium does not know (a sample stream) gets an
-    empty line."""
+    empty line. With `spread` each line also has the lowest and the highest reading of each bucket (`lows` and
+    `highs`), since a mean hides a spike that is shorter than a bucket."""
     if window is not None:
         start, end = (time.astimezone(timezone.utc) for time in window)
         if not start < end:
@@ -103,9 +104,19 @@ def stream_series(acq: Any, points: list[str], span: str = "day", window: tuple[
         # map() starts the reads at once and hands out their results as they are asked for, so the numbers and
         # the text of all the streams are under way together
         numbers = pool.map(lambda uri: _buckets(acq.address, uri, start, end, every), known)
+        lows = pool.map(lambda uri: _buckets(acq.address, uri, start, end, every, "min"), known if spread else [])
+        highs = pool.map(lambda uri: _buckets(acq.address, uri, start, end, every, "max"), known if spread else [])
         text = pool.map(lambda uri: _states(acq.address, uri, start, end, every), known)
         lines = dict(zip(known, numbers))
         states = dict(zip(known, text))
+        extremes = {uri: (dict(low), dict(high)) for uri, low, high in zip(known, lows, highs)}
+
+    def ends(uri: str | None) -> dict:
+        if not spread:
+            return {}
+        low, high = extremes.get(uri, ({}, {}))
+        return {"lows": [low.get(time, value) for time, value in lines.get(uri, [])],
+                "highs": [high.get(time, value) for time, value in lines.get(uri, [])]}
     return {
         "start": start.isoformat(),
         "end": end.isoformat(),
@@ -114,6 +125,7 @@ def stream_series(acq: Any, points: list[str], span: str = "day", window: tuple[
         "series": [{"point": point,
                     "times": [time.isoformat() for time, _ in lines.get(uri, [])],
                     "values": [value for _, value in lines.get(uri, [])],
+                    **ends(uri),
                     "states": states.get(uri)}
                    for point, uri in uris.items()],
     }
@@ -130,14 +142,14 @@ def _floor(time: datetime, every: timedelta) -> datetime:
     """The start of the bucket `time` is in."""
     return time - (time - EPOCH) % every
 
-def _buckets(address: str, uri: str, start: datetime, end: datetime, every: timedelta) -> list[tuple[datetime, float]]:
-    """The mean of each bucket of one stream between start and end, as (bucket start, mean) rows in time order,
+def _buckets(address: str, uri: str, start: datetime, end: datetime, every: timedelta, aggregate: str = AGGREGATE) -> list[tuple[datetime, float]]:
+    """The mean (or the lowest or highest reading, by `aggregate`) of each bucket of one stream between start and end, as (bucket start, mean) rows in time order,
     without the buckets that hold no number (a stream of text values has none at all)."""
     # One row more than the window has buckets. An Acquirium that does not know `every` ignores it and answers
     # with raw readings; the limit keeps that to a few hundred rows where it could be millions.
     limit = (end - start) // every + 2
     rows = read_timeseries(address, uri=uri, start=start.isoformat(), end=end.isoformat(),
-                           every=f"{int(every.total_seconds())}s", aggregate=AGGREGATE, limit=limit)
+                           every=f"{int(every.total_seconds())}s", aggregate=aggregate, limit=limit)
     # A bucket starts on a multiple of its size; raw readings do not all do that
     if any((time - EPOCH) % every for time, _ in rows):
         raise NotImplementedError(NO_BUCKETS)

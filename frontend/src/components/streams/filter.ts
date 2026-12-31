@@ -8,6 +8,7 @@ export function matchesFilter(stream: Stream, filter: string): boolean {
   const haystack = [stream.label, stream.point, stream.quantity_kind, stream.unit, stream.data_source, stream.substance, stream.host, stream.host_label, stream.host_type]
     .concat(measure === null ? [] : [measureName(measure)]) // so 'toc' finds a stream whose label does not say it
     .concat(stream.processes)
+    .concat(stream.model_label ?? [], stream.aliases ?? []) // its other names: in the plant model and the control system
     .filter((field) => field !== null)
     .join(' ')
     .toLowerCase()

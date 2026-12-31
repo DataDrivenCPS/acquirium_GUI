@@ -43,6 +43,35 @@ The working directory is `backend/` under npm or `uv run`, and wherever you run 
 
 The `ACQUIRIUM_GUI_CONFIG` and `ACQUIRIUM_GUI_ADDRESS` environment variables are no longer read; use the flags.
 
+## Site profile
+
+`--site PATH` gives the backend a TOML file about one plant (`sites/example.toml` shows the form; `site.py` says what
+each table means, and refuses a file with a typo). Everything about a plant that is not in Acquirium's model goes there,
+not in the code:
+
+| Table | What it is for |
+| --- | --- |
+| `name`, `timezone`, `clock` | the plant's name, and the clock the page shows times on. `"UTC"` shows a time as it is stored, for a control system that writes its own clock without a zone |
+| `locations`, `parameters` | the places (in the order of the water) and quantities to pick streams by, each with patterns of the signal names that belong to it. A stream's label is made from the two |
+| `signals` | labels and places the patterns do not get right |
+| `hide` | signals the picker leaves out |
+| `views`, `opening` | ready-made selections, and the stretch of time to open with |
+| `rules`, `gaps` | what counts as an event. A rule is a list of conditions (a state, or above/below a value) that must hold together |
+| `notes` | folders of operator notes and shutdown reasons |
+| `lab` | how a workbook of lab results is read, the tolerance for a sensor, and analyzers shared by several places |
+
+Without a profile `/streams` is unchanged, and the places and parameters come from the plant model.
+
+### Lab results
+
+```bash
+uv run python -m acquirium_gui.lab results.xlsx --site sites/plant.toml --address http://127.0.0.1:8000 --dry-run
+```
+
+stores a workbook in Acquirium, one stream per place and parameter with the data source `Lab` (without `--dry-run`, which
+only says what it would store). A sheet may hold several tables with their columns in different orders: each heading row
+starts a new one. A result such as `<0.20` is stored as that text and drawn as a hollow diamond at 0.2.
+
 ## Settings
 
 The Settings window's values (text matching thresholds, maximum result rows, the page's refresh rate) live in `settings.py` and are saved to
@@ -66,7 +95,12 @@ Paths are shown without the `/api` prefix (`GET /api/streams`, and so on). Each 
 | `PUT /settings` | saves new settings and applies them to the next request (422 when out of range) |
 | `POST /settings/reset` | puts every setting back to its default |
 | `GET /streams` | every stream with its newest reading, the class of its property and where it sits (host, host type, processes, position along the flow). `?readings=false` skips the readings, the slow part on a large plant, and answers with none for every stream |
-| `POST /streams/series` | the history of chosen streams for the plot: one mean value per bucket of time and, for text readings, the states and the share of each bucket spent in each, over one window for all of them. The window is a named range that ends at their newest reading (`{points, range}`, range `day`, `week`, `month` or `year`) or a start and an end with their time zone (`{points, start, end}`); the bucket size is picked to cut it into about 300 buckets. A 400 with the reason for a window that cannot be plotted, a 501 when Acquirium cannot bucket readings or read only the changes of text (0.4.1 and older) |
+| `POST /streams/series` | the history of chosen streams for the plot: one mean value per bucket of time and, for text readings, the states and the share of each bucket spent in each, over one window for all of them. The window is a named range that ends at their newest reading (`{points, range}`, range `day`, `week`, `month` or `year`) or a start and an end with their time zone (`{points, start, end}`); the bucket size is picked to cut it into about 300 buckets. A 400 with the reason for a window that cannot be plotted, a 501 when Acquirium cannot bucket readings or read only the changes of text (0.4.1 and older). With `spread: true` also the lowest and highest reading of each bucket, and lab results one by one |
+| `GET /streams/export` | the readings of chosen streams as a CSV file (`?point=&point=&start=&end=`, and `every=` seconds for means), written as it is read |
+| `GET /site` | the plant's name and clock, the places and parameters to pick by, and the ready-made views |
+| `POST /events` | what happened between `start` and `end`: when a rule was on, when nothing was recorded, the operator notes, and which rules could only be checked from some time on |
+| `POST /events/context` | what the signals that matter for a `rule` read before, during and after an event |
+| `POST /lab/check` | every lab result between `start` and `end` beside what the sensor of the same place read, and how far off it was |
 | `GET /drivers` | the drivers Acquirium runs |
 | `GET /query/attributes` | the attributes query steps can filter on |
 | `POST /query/python` | the steps as a Python script |
@@ -104,11 +138,17 @@ acquirium_gui/
   streams.py         live_streams(acq), has_streams(acq)
   flow.py            read_flow(acq): which unit feeds which, each unit's distance from the inlet, the process a place comes after
   series.py          stream_series(acq, points, span, window): Acquirium's GET /timeseries with `every` (bucketed means per stream) and with `changes_only` (the states of its text readings); its 0.4.1 client has no call for either. bucket_size(length) picks the buckets
+  site.py            the site profile: load_site(path), named(acq, site, streams) gives streams their operator labels, places and parameters
+  events.py          find_events(...): rules -> spans of time -> events with their notes; event_context(...)
+  notes.py           read_notes(site), shutdown_reasons(site): the operators' text files
+  lab.py             import of lab workbooks (python -m acquirium_gui.lab), lab_samples(...) for the plot, lab_check(...)
+  export.py          csv_rows(...): the CSV file, piece by piece
   drivers.py         live_drivers(address): Acquirium's GET /drivers/list (its Python client has no call for it)
   graph.py           matched_graph(acq, spec): nodes and connectedTo edges for what a query matches
   sample_data.py     sample rows and live_or_sample()
   query_builder/     builder steps -> Acquirium query, readings and result shaping (see its README)
   web/               the built page (generated by npm run build, gitignored)
+sites/               site profiles
 tests/               see tests/README.md
 ```
 

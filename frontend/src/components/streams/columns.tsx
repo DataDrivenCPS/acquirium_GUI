@@ -1,5 +1,6 @@
 import type { Stream } from '../../api/types'
-import { formatTime, formatValue, localName, NONE, processName, unitName } from '../../format'
+import { clockName } from '../../clock'
+import { formatTime, formatValue, localName, NONE, processName, unitOf } from '../../format'
 import type { Column } from '../layout/DataTable'
 import { measureName, measureOf } from './measures'
 
@@ -10,8 +11,9 @@ import { measureName, measureOf } from './measures'
 // What a stream is and its newest reading: both tables have these
 const LABEL: Column<Stream> = { header: 'Label', cell: (s) => <span className="stream-name" title={s.point}>{s.label ?? NONE}</span> } // ?? uses the right side when the left is null
 const VALUE: Column<Stream> = { header: 'Latest value', cell: (s) => formatValue(s.latest_value), numeric: true }
-const UNIT: Column<Stream> = { header: 'Unit', cell: (s) => <abbr title={s.unit ?? undefined}>{unitName(s.unit)}</abbr> }
-const TIME: Column<Stream> = { header: 'Latest reading (local time)', cell: (s) => formatTime(s.latest_time) }
+const UNIT: Column<Stream> = { header: 'Unit', cell: (s) => <abbr title={s.unit ?? undefined}>{unitOf(s) || NONE}</abbr> }
+// a function, because the name of the clock is only known once the site profile has arrived
+const time = (): Column<Stream> => ({ header: `Latest reading (${clockName()})`, cell: (s) => formatTime(s.latest_time) })
 const KIND: Column<Stream> = { header: 'Quantity kind', cell: (s) => <abbr title={s.quantity_kind ?? undefined}>{localName(s.quantity_kind)}</abbr> }
 
 // While the newest readings are still being read (valuesPending, see useStreams), a column of the reading shows
@@ -25,7 +27,7 @@ export function windowColumns(valuesPending: boolean): Column<Stream>[] {
     LABEL,
     reading(VALUE, valuesPending),
     UNIT,
-    reading(TIME, valuesPending),
+    reading(time(), valuesPending),
     KIND,
     { header: 'Source', cell: (s) => s.data_source ?? NONE },
     { header: 'Property', cell: (s) => <code>{s.point}</code> },
@@ -75,6 +77,6 @@ export function pageColumns(onShowMeasure: (stream: Stream) => void, valuesPendi
     reading(VALUE, valuesPending),
     UNIT,
     measures(onShowMeasure),
-    reading(TIME, valuesPending),
+    reading(time(), valuesPending),
   ]
 }
