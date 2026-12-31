@@ -535,6 +535,11 @@
     padding-inline: 6px;
   }
 
+  .window--runs :is(td, th):first-child {
+    width: 1%; /* no wider than the date in it */
+    white-space: nowrap;
+  }
+
   /* what else the filter did can be a few words long */
   .window--runs td:last-child {
     min-width: 9em;
@@ -580,4 +585,129 @@
 .run-key-line--other {
   margin-inline-start: 12px;
   border-top: 1px solid var(--text);
+}
+
+/* ---- the configuration ---- */
+
+.in-use {
+  --series: #257de0; /* the color of the bars, that of the plots */
+
+  position: relative;
+  margin-inline-end: 12px;
+
+  @media (prefers-color-scheme: dark) {
+    --series: #338ced;
+  }
+}
+
+.in-use-part {
+  padding-block: 3px;
+
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+
+  .track-line {
+    border-bottom: none;
+  }
+}
+
+.in-use-name {
+  flex: none;
+  box-sizing: border-box;
+  padding-inline-end: 8px;
+  color: var(--text-h);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.in-use .track-row {
+  gap: 0;
+}
+
+.in-use-bar {
+  position: absolute;
+  top: 3px;
+  height: 13px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--series) 30%, var(--bg));
+  color: var(--text-h);
+  font-size: 11px;
+  line-height: 13px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* what lies over all the rows: the time without data, and the changes */
+.in-use-over {
+  position: absolute;
+  inset-block: 0 20px;
+  inset-inline-end: 0;
+  z-index: 1;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.in-use-gap {
+  position: absolute;
+  inset-block: 0;
+  background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--text) 30%, transparent) 4px 5px);
+}
+
+/* a thin line with room around it to click */
+.in-use-change {
+  position: absolute;
+  inset-block: 0;
+  width: 9px;
+  margin-inline-start: -4px;
+  padding: 0;
+  border: none;
+  background: linear-gradient(var(--text-h), var(--text-h)) center / 1px 100% no-repeat;
+  opacity: 0.45;
+  cursor: pointer;
+
+  &:hover,
+  &[aria-pressed='true'] {
+    background-size: 3px 100%;
+    opacity: 1;
+  }
+}
+
+.in-use-axis {
+  position: relative;
+  height: 20px;
+  font-size: 11px;
+  line-height: 22px;
+
+  span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+}
+
+.in-use-key {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.change-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  strong {
+    color: var(--text-h);
+    font-weight: 600;
+  }
+}
+
+/* a change of the configuration in the track over the plot */
+.track-note--change {
+  background: var(--series, #257de0);
+  opacity: 0.8;
 }

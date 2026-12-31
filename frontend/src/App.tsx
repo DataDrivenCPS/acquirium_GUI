@@ -34,9 +34,9 @@ function App() {
   const plantPage = PLANT_VIEWS.some((one) => one === view)
   const [plantOpened, setPlantOpened] = useState(false)
   if (plantPage && !plantOpened) setPlantOpened(true)
-  // Only a site profile says what belongs on an overview, what an alarm is, which filters there are, and where the lab
-  // results are. It also names the page of the filters.
-  const without: ViewId[] = [...(site?.overview ? [] : ['overview' as const]), ...(site?.events ? [] : ['alarms' as const]), ...(site?.filters ? [] : ['runs' as const]), ...(site?.lab ? [] : ['lab' as const])]
+  // Only a site profile says what belongs on an overview, what an alarm is, what can be in use, which filters there
+  // are, and where the lab results are. It also names the page of the filters.
+  const without: ViewId[] = [...(site?.overview ? [] : ['overview' as const]), ...(site?.events ? [] : ['alarms' as const]), ...(site?.configuration ? [] : ['configuration' as const]), ...(site?.filters ? [] : ['runs' as const]), ...(site?.lab ? [] : ['lab' as const])]
   const names = { runs: site?.filters ?? undefined }
   const menuId = useId() // a page-unique id, so the menu button can say which element it opens
   // The dashboards of the Dashboard page, each with its plots. They live here because two pages use them: the
@@ -88,7 +88,7 @@ function App() {
               <DriversWindow />
             </div>
           </div>
-          {/* Plant overview, Plant trends, Alarms, the filter runs and Lab check: panels that share a stretch of time */}
+          {/* Plant overview, Plant trends, Alarms, Configuration, the filter runs and Lab check: panels that share a stretch of time */}
           {plantOpened && site ? (
             <PlantPages site={site} view={view} onView={setView} />
           ) : (

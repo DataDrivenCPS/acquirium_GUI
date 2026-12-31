@@ -149,6 +149,25 @@ class Filters(Part):
     units: list[FilterUnit]
     water: list[FilterWater] = []
 
+class ConfigurationUnit(Condition):
+    """One of the units of a part; it is in use while the condition holds."""
+    label: str = ""
+
+class ConfigurationPart(Part):
+    """A part of the plant that can be in use or not: its units or, for one that runs at a level, the signal of that
+    level (0 is off)."""
+    label: str
+    units: list[ConfigurationUnit] = []
+    level: str | None = None
+    take_turns: bool = False  # units that rest in turns: only how many are in use is a matter of configuration
+
+class Configuration(Part):
+    """How the plant is run: the parts in use, and the settings of its control system."""
+    parts: list[ConfigurationPart] = []
+    settings: list[str] = []  # patterns of the signals that are settings
+    leave_out: list[str] = []  # of these, the ones a controller moves by itself
+    settle_hours: float = 2  # a part that stops or runs for a shorter time was not reconfigured
+
 class OverviewPart(Part):
     """A part of the plant on the overview: the signals that say what it is doing and what it measures."""
     label: str
@@ -176,6 +195,7 @@ class Site(Part):
     lab: Lab | None = None
     multiplexers: list[Multiplexer] = []
     filters: Filters | None = None
+    configuration: Configuration | None = None
     _folder: Path = PrivateAttr(default=Path("."))
 
     def path(self, relative: str) -> Path:

@@ -9,9 +9,10 @@ import type { Span } from './period'
 import RangeBar from './RangeBar'
 import RunCurves from './RunCurves'
 
+const NBSP = String.fromCharCode(160) // a space at which a line does not break
 // A change with its sign: '-6.4 %'
 const percent = (value: number | null) => (value === null ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(1)} %`)
-const hours = (value: number | null) => (value === null ? '—' : `${value >= 10 ? Math.round(value) : value.toFixed(1)} h`)
+const hours = (value: number | null) => (value === null ? '—' : `${value >= 10 ? Math.round(value) : value.toFixed(1)}${NBSP}h`)
 const valve = ([from, to]: [number | null, number | null]) => (from === null || to === null ? '—' : `${from.toFixed(0)} → ${to.toFixed(0)} %`)
 const amount = (value: number | null, unit: string | null) => (value === null ? '—' : `${Math.round(value).toLocaleString('en-US')} ${unit ?? ''}`)
 const reading = (value: number | null) => (value === null ? '—' : readoutValue(value))
@@ -80,8 +81,8 @@ function RunsView({ span, onSpan, runs, onPlot }: RunsViewProps) {
   const lines = (answer?.units ?? []).filter((unit) => unit.runs.length > 0).map((unit) => filterSummary(unit, answer!))
   const line = lines.find((one) => one.unit.label === open) ?? lines[0]
   const listed = line ? [...line.unit.runs].reverse() : []
-  // the run after the last backwash has only begun: the newest whole one says more
-  const run = listed.find((one) => one.start === started) ?? listed.find((one) => one.whole[1]) ?? listed[0]
+  // the newest run that ended in the range: one that goes on after it may have nothing of the lab yet
+  const run = listed.find((one) => one.start === started) ?? listed.find((one) => one.whole[1] && span !== null && Date.parse(one.end) <= Date.parse(span.end)) ?? listed[0]
 
   return (
     <div className="plant-page">

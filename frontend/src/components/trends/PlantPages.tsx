@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react'
-import type { EventsResponse, FilterRunsResponse, LabCheckResponse, PlantEvent, Site, SiteView, StreamsResponse } from '../../api/types'
+import type { ConfigurationResponse, EventsResponse, FilterRunsResponse, LabCheckResponse, PlantEvent, Site, SiteView, StreamsResponse } from '../../api/types'
 import { useDebouncedPost } from '../../hooks/useDebouncedPost'
 import { usePolledJson } from '../../hooks/usePolledJson'
 import { toBoxTime, windowBetween } from '../plot/chart'
 import type { PlantView } from '../sidebar/pages'
 import AlarmsView from './AlarmsView'
+import ConfigurationView from './ConfigurationView'
 import LabView from './LabView'
 import OverviewView from './OverviewView'
 import RunsView from './RunsView'
@@ -23,8 +24,8 @@ type PlantPagesProps = {
   onView: (view: PlantView) => void // go to one of the pages
 }
 
-// The pages about the plant: Plant overview, Plant trends, Alarms, the filter runs and Lab check, each the panel of its
-// tab. All but the first look at the same stretch of time: another range on one page is the range of all. A zoom into the plot is only
+// The pages about the plant: Plant overview, Plant trends, Alarms, Configuration, the filter runs and Lab check, each
+// the panel of its tab. All but the first look at the same stretch of time: another range on one page is the range of all. A zoom into the plot is only
 // a closer look and changes no other page. The overview shows one moment. A signal, an event or a lab stream can be
 // sent to the plot, and an event of the overview or over the plot to the Alarms page.
 // What there is to pick, what counts as an event and which lab results exist all come from the backend's site
@@ -36,10 +37,12 @@ function PlantPages({ site, view, onView }: PlantPagesProps) {
   const [span, setSpan] = useState<Span | null>(() => site.opening && windowBetween(site.opening.from, site.opening.to))
   const [opening, setOpening] = useState<Opening>({ number: 0, choice: site.opening ?? { range: 'week' } })
   const [event, setEvent] = useState<PlantEvent | null>(null) // the event chosen on the Alarms page
+  const [change, setChange] = useState<string | null>(null) // the id of the change chosen on the Configuration page
   // These pages ask the backend from the first time they are opened
-  const [opened, setOpened] = useState({ alarms: false, runs: false, lab: false })
-  if ((view === 'alarms' || view === 'runs' || view === 'lab') && !opened[view]) setOpened({ ...opened, [view]: true })
+  const [opened, setOpened] = useState({ alarms: false, configuration: false, runs: false, lab: false })
+  if ((view === 'alarms' || view === 'configuration' || view === 'runs' || view === 'lab') && !opened[view]) setOpened({ ...opened, [view]: true })
   const events = useDebouncedPost<EventsResponse>('/api/events', opened.alarms && site.events ? span : null)
+  const configuration = useDebouncedPost<ConfigurationResponse>('/api/configuration', opened.configuration && site.configuration ? span : null)
   const runs = useDebouncedPost<FilterRunsResponse>('/api/filters/runs', opened.runs && site.filters ? span : null)
   const check = useDebouncedPost<LabCheckResponse>('/api/lab/check', opened.lab && site.lab ? span : null)
 
@@ -94,13 +97,17 @@ function PlantPages({ site, view, onView }: PlantPagesProps) {
           onView={show}
           onSpan={onSpan}
           onDetails={(one) => {
-            setEvent(one)
-            onView('alarms')
+            if ('items' in one) setChange(one.id)
+            else setEvent(one)
+            onView('items' in one ? 'configuration' : 'alarms')
           }}
         />
       </div>
       <div role="tabpanel" id="panel-alarms" aria-labelledby="tab-alarms" hidden={view !== 'alarms'}>
         {opened.alarms && <AlarmsView span={span} onSpan={range} events={events} chosen={event} onChoose={setEvent} onPlot={(one, chosen) => plot(chosen, aroundEvent(one))} />}
+      </div>
+      <div role="tabpanel" id="panel-configuration" aria-labelledby="tab-configuration" hidden={view !== 'configuration'}>
+        {opened.configuration && <ConfigurationView span={span} onSpan={range} configuration={configuration} chosen={change} onChoose={setChange} onPlot={plot} />}
       </div>
       <div role="tabpanel" id="panel-runs" aria-labelledby="tab-runs" hidden={view !== 'runs'}>
         {opened.runs && <RunsView span={span} onSpan={range} runs={runs} onPlot={plot} />}

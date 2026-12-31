@@ -124,6 +124,27 @@ export type Site = {
   lab: boolean // whether it has lab results
   overview: boolean // whether it says what belongs on the overview of the plant
   filters: string | null // the name of the page of the filter runs; null without filters in the profile
+  configuration: boolean // whether it says which parts can be in use, and what the settings are
+}
+
+// POST /api/configuration: how the plant was run between start and end.
+// One change, or several that followed each other closely: what each part or setting was before and after ('all 4',
+// '1, 3', 'off', '5 GPM'), and the operator notes from around then. time and until are its first and last moment.
+export type ConfigurationChange = {
+  id: string
+  time: string
+  until: string
+  items: { label: string; kind: 'part' | 'setting'; from: string; to: string; points: string[] }[]
+  notes: OperatorNote[]
+}
+// parts: the rows of each part of the plant with the stretches of time each unit was in use, and the level it ran at
+// where it has one; gaps: when nothing was recorded
+export type ConfigurationResponse = {
+  start: string
+  end: string
+  parts: { label: string; rows: { label: string; point: string; spans: { start: string; end: string; text: string | null }[] }[] }[]
+  gaps: { start: string; end: string }[]
+  changes: ConfigurationChange[] // oldest first
 }
 
 // POST /api/filters/runs: how each filter did from one backwash to the next.

@@ -4,6 +4,7 @@ export const VIEWS = [
   { id: 'overview', label: 'Plant overview' },
   { id: 'trends', label: 'Plant trends' },
   { id: 'alarms', label: 'Alarms' },
+  { id: 'configuration', label: 'Configuration' },
   { id: 'runs', label: 'Filter runs' },
   { id: 'lab', label: 'Lab check' },
   { id: 'streams', label: 'Streams' },
@@ -16,5 +17,5 @@ export type PageNames = Partial<Record<ViewId, string>>
 export const pageName = (view: ViewId, names: PageNames = {}) => names[view] ?? VIEWS.find((tab) => tab.id === view)!.label
 
 // The pages made of the site profile (see trends/PlantPages.tsx)
-export const PLANT_VIEWS = ['overview', 'trends', 'alarms', 'runs', 'lab'] as const satisfies readonly ViewId[]
+export const PLANT_VIEWS = ['overview', 'trends', 'alarms', 'configuration', 'runs', 'lab'] as const satisfies readonly ViewId[]
 export type PlantView = (typeof PLANT_VIEWS)[number]

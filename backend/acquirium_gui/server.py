@@ -14,6 +14,7 @@ from pydantic import AwareDatetime, BaseModel, Field, model_validator
 import acquirium as acquirium_lib
 from acquirium_gui.cache import Cache
 from acquirium_gui.config import load_config
+from acquirium_gui.configuration import configuration
 from acquirium_gui.drivers import live_drivers
 from acquirium_gui.events import event_context, find_events
 from acquirium_gui.export import csv_rows
@@ -260,6 +261,8 @@ def prepare_opening():
             streams_series(SeriesRequest(points=sorted(view_points(site.views[0], catalog())), start=start, end=end, spread=True))
         if site.lab is not None:
             get_lab_check(window)
+        if site.configuration is not None:
+            get_configuration(window)
         if site.filters is not None:
             get_filter_runs(window)
     except Exception:  # the pages ask again, and show what is wrong
@@ -273,7 +276,8 @@ def get_site():
             "views": [view.model_dump(by_alias=True) for view in site.views],
             "opening": {"from": site.opening.start, "to": site.opening.end} if site.opening else None,
             "events": bool(site.rules or site.gaps or site.notes.folders), "lab": site.lab is not None,
-            "overview": bool(site.overview), "filters": site.filters.label if site.filters else None}
+            "overview": bool(site.overview), "filters": site.filters.label if site.filters else None,
+            "configuration": site.configuration is not None}
 
 # The moment to show the plant at; the newest reading without one
 class Moment(BaseModel):
@@ -312,6 +316,14 @@ class ContextRequest(Window):
 @app.post("/events/context")
 def events_context(request: ContextRequest):
     return {"signals": event_context(acq, site, catalog(), request.rule, request.start, request.end)}
+
+# What was in use in a stretch of time, and every change of that or of a setting
+@app.post("/configuration")
+def get_configuration(window: Window):
+    try:
+        return answered("configuration", window, lambda: configuration(acq, site, catalog(), window.start, window.end))
+    except ValueError as error:  # no [configuration] in the profile
+        return rejected(error)
 
 # How the filters did from one backwash to the next, for each run with a part in a stretch of time
 @app.post("/filters/runs")

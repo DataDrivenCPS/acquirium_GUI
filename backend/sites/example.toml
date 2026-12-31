@@ -85,3 +85,18 @@ run = ["Run"]
 min_flow = 0.5 # a flow meter at rest reads up to this
 units = [{ label = "Filter 1", state = "Filter-1 State", flow = "Filter-1 Flow (GPM)", valve = "Filter-1 Flow Valve (%)" }]
 water = [{ label = "Turbidity", before = "Inlet Turbidity (NTU)", after = "Filter Turbidity (NTU)" }]
+
+# ---------- how the plant is run: the parts that can be in use, and the settings ----------
+
+[configuration]
+settings = ['^Set ']
+leave_out = ['^Set Total Flow'] # a controller moves this one
+settle_hours = 2 # a part that stops for a shorter time was not reconfigured
+
+[[configuration.parts]]
+label = "Filter"
+units = [{ label = "1", signal = "Filter-1 Flow (GPM)", above = 0.5 }, { label = "2", signal = "Filter-2 Flow (GPM)", above = 0.5 }]
+
+[[configuration.parts]]
+label = "Lamp"
+level = "Lamp Power (%)"

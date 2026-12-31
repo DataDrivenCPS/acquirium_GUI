@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import type { EventsResponse, OperatorNote, PlantEvent, Site, SiteView, StreamsResponse } from '../../api/types'
+import type { ConfigurationChange, ConfigurationResponse, EventsResponse, OperatorNote, PlantEvent, Site, SiteView, StreamsResponse } from '../../api/types'
 import { useDebouncedPost } from '../../hooks/useDebouncedPost'
 import type { PollResult } from '../../hooks/usePolledJson'
 import PolledBody from '../layout/PolledBody'
@@ -25,7 +25,7 @@ type TrendsViewProps = {
   opening: Opening
   onView: (view: SiteView) => void // a ready-made view was clicked
   onSpan: (span: Span) => void // told the stretch of time that is plotted, but not a zoom into it
-  onDetails: (event: PlantEvent) => void // show all about this event
+  onDetails: (of: PlantEvent | ConfigurationChange) => void // show all about this event or change
 }
 
 // The Plant trends page, for people who know the plant and not its data model: a grid to pick streams by what they
@@ -33,7 +33,7 @@ type TrendsViewProps = {
 // then. A click on something that happened says in a few words what it was.
 function TrendsView({ site, streams: result, picked, onPick, opening, onView, onSpan, onDetails }: TrendsViewProps) {
   const [period, setPeriod] = useState<Span | null>(null) // the stretch of time shown, zoomed or not
-  const [looked, setLooked] = useState<PlantEvent | OperatorNote | null>(null) // what was clicked over the charts
+  const [looked, setLooked] = useState<PlantEvent | OperatorNote | ConfigurationChange | null>(null) // what was clicked over the charts
   const onPeriod = useCallback(
     (start: string, end: string, zoomed: boolean) => {
       setPeriod({ start, end })
@@ -42,6 +42,7 @@ function TrendsView({ site, streams: result, picked, onPick, opening, onView, on
     [onSpan],
   )
   const events = useDebouncedPost<EventsResponse>('/api/events', site.events ? period : null)
+  const configuration = useDebouncedPost<ConfigurationResponse>('/api/configuration', site.configuration ? period : null)
   const found = events.state === 'ok' ? events.data : { events: [], notes: [] }
   const chosen = looked !== null && 'rule' in looked ? looked.id : null
 
@@ -95,9 +96,11 @@ function TrendsView({ site, streams: result, picked, onPick, opening, onView, on
                 place={place}
                 events={found.events}
                 notes={found.notes}
+                changes={configuration.state === 'ok' ? configuration.data.changes : undefined}
                 chosen={chosen}
                 onChoose={(id) => setLooked(id === chosen ? null : (found.events.find((event) => event.id === id) ?? null))}
                 onNote={setLooked}
+                onChange={setLooked}
               />
               {looked && <EventPeek looked={looked} onZoom={place.zoom} onDetails={onDetails} onClose={() => setLooked(null)} />}
             </>

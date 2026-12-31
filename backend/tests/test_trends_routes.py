@@ -29,7 +29,7 @@ def test_site(api):
     assert (body["name"], body["timezone"], body["clock"], body["events"], body["lab"]) == ("Test plant", "UTC", "SCADA clock", True, False)
     assert body["locations"] == [{"id": "influent", "label": "Influent"}]
     assert body["views"] == [{"label": "All TOC", "pick": [{"parameter": "toc", "locations": []}], "from": None, "to": None}]
-    assert body["filters"] is None
+    assert body["filters"] is None and body["configuration"] is False
     assert body["opening"] == {"from": "2026-09-01T00:00", "to": "2026-09-02T00:00"}
 
 # Asserts that without a profile the page still gets places and parameters, those the streams have
@@ -54,6 +54,7 @@ def test_refusals(api):
     assert api.get("/streams/export", params={"start": DAY["end"], "end": DAY["start"], "point": "urn:a"}).status_code == 400
     assert api.post("/events", json={"start": DAY["end"], "end": DAY["start"]}).status_code == 422
     assert "no [lab] table" in api.post("/lab/check", json=DAY).json()["detail"]
+    assert "no [configuration] table" in api.post("/configuration", json=DAY).json()["detail"]
     assert "no [filters] table" in api.post("/filters/runs", json=DAY).json()["detail"]
 
 # Asserts that what happened in the opening range is worked out at the start, so that the page has it at once, also when it writes the same moments in another zone

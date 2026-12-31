@@ -27,6 +27,8 @@ const show = (answer = ANSWER, onPlot = vi.fn()) => {
   render(<RunsView span={SPAN} onSpan={vi.fn()} runs={{ state: 'ok', data: answer, asked: JSON.stringify(SPAN) }} onPlot={onPlot} />)
   return { user: userEvent.setup(), onPlot }
 }
+// the name of a row in plain spaces: the table keeps a number and its unit on one line with a space that does not break
+const plain = (expected: string | RegExp) => (name: string) => { const text = name.replace(/\s/g, ' '); return typeof expected === 'string' ? text === expected : expected.test(text) }
 const region = (name: string) => within(screen.getByRole('region', { name }))
 
 describe('the page of the filter runs', () => {
@@ -35,22 +37,22 @@ describe('the page of the filter runs', () => {
 
   it('sums up each filter by the middle of its runs, and leaves out one that was not in use', () => {
     show()
-    expect(screen.getByRole('row', { name: 'Filter 1 3 24 h 2,880 gal 50 → 50 % -3.8 % -3.8 % from 2026-09-01 none' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('row', { name: /^Filter 2 3 24 h .* -25.0 % from 2026-09-02 ▲ 1 of 3$/ })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: plain('Filter 1 3 24 h 2,880 gal 50 → 50 % -3.8 % -3.8 % from 2026-09-01 none') })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('row', { name: plain(/^Filter 2 3 24 h .* -25.0 % from 2026-09-02 ▲ 1 of 3$/) })).toBeInTheDocument()
     expect(screen.queryByRole('row', { name: /Filter 3/ })).not.toBeInTheDocument()
   })
 
   it('opens on the newest whole run, with what went in and came out', () => {
     show()
     const chosen = region('Filter 1, run from 2026-09-02 00:00')
-    expect(chosen.getByRole('row', { name: 'TOC (mg/L) 10 8 -20.0 % 7 — — 109 g' })).toBeInTheDocument()
+    expect(chosen.getByRole('row', { name: plain('TOC (mg/L) 10 8 -20.0 % 7 — — 109 g') })).toBeInTheDocument()
     expect(region('Runs of Filter 1').getAllByRole('row')[1]).toHaveTextContent('2026-09-03 00:00over 24 h') // newest first; this one has no end yet
   })
 
   it('lists the runs of the filter that is clicked, marks the ones that ended clogged, and plots one', async () => {
     const { user, onPlot } = show()
-    await user.click(screen.getByRole('row', { name: /^Filter 2/ }))
-    await user.click(region('Runs of Filter 2').getByRole('row', { name: '2026-09-02 00:00 24 h 2,880 gal 60 → 80 % ▲ -25.0 % Standby 12 h' }))
+    await user.click(screen.getByRole('row', { name: plain(/^Filter 2/) }))
+    await user.click(region('Runs of Filter 2').getByRole('row', { name: plain('2026-09-02 00:00 24 h 2,880 gal 60 → 80 % ▲ -25.0 % Standby 12 h') }))
     await user.click(region('Filter 2, run from 2026-09-02 00:00').getByRole('button', { name: 'Show on the plot' }))
     expect(onPlot).toHaveBeenCalledWith(['state-2', 'flow-2', 'valve-2'], [Date.UTC(2026, 8, 2), Date.UTC(2026, 8, 3)])
   })
