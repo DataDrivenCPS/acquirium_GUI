@@ -56,6 +56,7 @@ not in the code:
 | `signals` | labels and places the patterns do not get right |
 | `hide` | signals the picker leaves out |
 | `views`, `opening` | ready-made selections, and the stretch of time to open with |
+| `overview` | the parts of the plant on the Plant overview page, each with the signals that say what it is doing and what it measures |
 | `rules`, `gaps` | what counts as an event. A rule is a list of conditions (a state, or above/below a value) that must hold together |
 | `notes` | folders of operator notes and shutdown reasons |
 | `lab` | how a workbook of lab results is read, the tolerance for a sensor, and analyzers shared by several places |
@@ -95,6 +96,7 @@ Paths are shown without the `/api` prefix (`GET /api/streams`, and so on). Each 
 | `PUT /settings` | saves new settings and applies them to the next request (422 when out of range) |
 | `POST /settings/reset` | puts every setting back to its default |
 | `GET /streams` | every stream with its newest reading, the class of its property and where it sits (host, host type, processes, position along the flow). `?readings=false` skips the readings, the slow part on a large plant, and answers with none for every stream |
+| `POST /overview` | the plant at one moment (`{at}`, or the newest reading without it): the parts the site profile names with their states, since when, their values and the day before them, and the events of the week before |
 | `POST /streams/series` | the history of chosen streams for the plot: one mean value per bucket of time and, for text readings, the states and the share of each bucket spent in each, over one window for all of them. The window is a named range that ends at their newest reading (`{points, range}`, range `day`, `week`, `month` or `year`) or a start and an end with their time zone (`{points, start, end}`); the bucket size is picked to cut it into about 300 buckets. A 400 with the reason for a window that cannot be plotted, a 501 when Acquirium cannot reduce readings (0.4.1 and older), a 502 with the reason when it refuses. With `spread: true` also the lowest and highest reading of each bucket, and lab results one by one |
 | `GET /streams/export` | the readings of chosen streams as a CSV file (`?point=&point=&start=&end=`, and `every=` seconds for means), written as it is read |
 | `GET /site` | the plant's name and clock, the places and parameters to pick by, and the ready-made views |

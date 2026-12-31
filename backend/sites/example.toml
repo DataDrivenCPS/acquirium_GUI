@@ -55,6 +55,13 @@ label = "Inlet valve"
 label = "Filter fouling"
 pick = [{ parameter = "pressure", locations = ["filter"] }, { parameter = "flow", locations = ["filter"] }]
 
+# ---------- the overview: the parts of the plant, in the order of the water ----------
+
+[[overview]]
+label = "Filter"
+states = ["Inlet Shutoff State", "Filter-1 State"]
+values = ["Filter-1 Flow (GPM)", "Filter-1 Pressure (psi)"]
+
 # ---------- alarms ----------
 
 [[rules]]

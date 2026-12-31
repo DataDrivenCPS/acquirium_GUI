@@ -5,6 +5,7 @@ import { usePolledJson } from '../../hooks/usePolledJson'
 import { toBoxTime, windowBetween } from '../plot/chart'
 import AlarmsView from './AlarmsView'
 import LabView from './LabView'
+import OverviewView from './OverviewView'
 import { sameSpan, type Span } from './period'
 import { pointsOf } from './picker'
 import { aroundEvent } from './span'
@@ -12,7 +13,10 @@ import TrendsView, { type Opening } from './TrendsView'
 import './Trends.css'
 
 // The pages made of the site profile: tabs of the sidebar
-export type PlantView = 'trends' | 'alarms' | 'lab'
+export type PlantView = 'overview' | 'trends' | 'alarms' | 'lab'
+
+const DAY = 86_400_000
+const PLOTTED_BEFORE = 3 * DAY // how much is plotted of a signal of the overview, up to the moment that was shown
 
 type PlantPagesProps = {
   site: Site
@@ -20,10 +24,10 @@ type PlantPagesProps = {
   onView: (view: PlantView) => void // go to one of the pages
 }
 
-// The three pages about the plant: Plant trends, Alarms and Lab check, each the panel of its tab. They are together
-// because they look at the same stretch of time: another range on one page is the range of all. A zoom into the plot
-// is only a closer look and changes no other page. An event or a lab stream can be sent to the plot, and an event
-// over the plot to the Alarms page.
+// The pages about the plant: Plant overview, Plant trends, Alarms and Lab check, each the panel of its tab. The last
+// three look at the same stretch of time: another range on one page is the range of all. A zoom into the plot is only
+// a closer look and changes no other page. The overview shows one moment. A signal, an event or a lab stream can be
+// sent to the plot, and an event of the overview or over the plot to the Alarms page.
 // What there is to pick, what counts as an event and which lab results exist all come from the backend's site
 // profile (GET /api/site): nothing here is about one plant.
 function PlantPages({ site, view, onView }: PlantPagesProps) {
@@ -60,8 +64,26 @@ function PlantPages({ site, view, onView }: PlantPagesProps) {
     if (chosen.from !== null && chosen.to !== null) range(chosen.from, chosen.to)
   }
 
+  // What the overview shows of a moment, looked at closer: its streams in the plot, or the days before it in the alarms
+  const before = (at: number, length: number) => range(toBoxTime(at - length), toBoxTime(at + 60_000)) // the boxes hold whole minutes
   return (
     <>
+      <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" hidden={view !== 'overview'}>
+        {site.overview && (
+          <OverviewView
+            onPlot={(chosen, at) => {
+              setPicked(chosen)
+              before(at, PLOTTED_BEFORE)
+              onView('trends')
+            }}
+            onEvents={(at, days, one) => {
+              before(at, days * DAY)
+              setEvent(one ?? null)
+              onView('alarms')
+            }}
+          />
+        )}
+      </div>
       <div role="tabpanel" id="panel-trends" aria-labelledby="tab-trends" hidden={view !== 'trends'}>
         <TrendsView
           site={site}

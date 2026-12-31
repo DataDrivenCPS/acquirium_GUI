@@ -19,6 +19,7 @@ export const SITE: Site = {
   opening: { from: '2026-09-01T00:00', to: '2026-09-02T00:00' },
   events: true,
   lab: true,
+  overview: false, // the tests of the overview turn it on
 }
 
 export const plantStream = (point: string, label: string, location: string, parameter: string, fields: Partial<Stream> = {}): Stream => ({

@@ -121,6 +121,7 @@ export type Site = {
   opening: { from: string; to: string } | null
   events: boolean // whether the profile has alarm rules or notes
   lab: boolean // whether it has lab results
+  overview: boolean // whether it says what belongs on the overview of the plant
 }
 
 export type Severity = 'alarm' | 'warning' | 'info'
@@ -139,6 +140,26 @@ export type PlantEvent = {
   related: string[]
   notes: (OperatorNote & { match: boolean })[]
 }
+// The plant at one moment (POST /api/overview, with { at } or null for the newest reading): each part of it, in the
+// order of the site profile, with what it was doing and what it measured. at is the time of the newest reading up to
+// the moment asked for, and null when there is none.
+// longer says that a state can have begun before since: its beginning was not found. late says that a value had
+// stopped arriving, and still that it read exactly the same all day. curve has the means of the day before.
+// days_old: how many whole days ago the moment was.
+export type OverviewState = { point: string; label: string | null; unit: string | null; state: string | null; since: string | null; longer: boolean }
+export type OverviewValue = {
+  point: string
+  label: string | null
+  unit: string | null
+  value: number | null
+  time: string | null
+  late: boolean
+  still: boolean
+  curve: [time: string, mean: number][]
+}
+export type OverviewEvent = PlantEvent & { on: boolean }
+export type OverviewResponse = { at: string | null; parts: { label: string; states: OverviewState[]; values: OverviewValue[] }[]; events: OverviewEvent[]; days: number; days_old: number }
+
 // POST /api/events answers this for { start, end }
 export type EventsResponse = { events: PlantEvent[]; notes: OperatorNote[] }
 

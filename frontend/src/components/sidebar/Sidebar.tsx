@@ -3,6 +3,7 @@ import './Sidebar.css'
 // The pages of the app, one tab each in the sidebar
 export const VIEWS = [
   { id: 'gui', label: 'Acquirium GUI' },
+  { id: 'overview', label: 'Plant overview' },
   { id: 'trends', label: 'Plant trends' },
   { id: 'alarms', label: 'Alarms' },
   { id: 'lab', label: 'Lab check' },

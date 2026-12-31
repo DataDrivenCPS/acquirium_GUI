@@ -20,6 +20,7 @@ from acquirium_gui.export import csv_rows
 import acquirium_gui.settings as settings_store
 from acquirium_gui.settings import SETTINGS_FILE, Settings
 from acquirium_gui.lab import lab_check, lab_samples
+from acquirium_gui.overview import EVENTS_BACK, newest_moment, plant_overview
 from acquirium_gui.query_builder import QuerySpec, ResolveRequest, ResultOptions, query_attributes, resolve_text, run_query, run_streams, to_python
 from acquirium_gui.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
 from acquirium_gui.series import MAX_SERIES, RangeError, stream_series
@@ -243,6 +244,8 @@ def prepare_opening():
     try:
         start, end = (datetime.fromisoformat(edge).replace(tzinfo=ZoneInfo(site.timezone)) for edge in (site.opening.start, site.opening.end))
         window = Window(start=start, end=end)
+        if site.overview:
+            get_overview(Moment())
         events(window)
         if site.lab is not None:
             get_lab_check(window)
@@ -256,7 +259,22 @@ def get_site():
     return {"name": site.name, "timezone": site.timezone, "clock": site.clock, **choices(site, catalog()),
             "views": [view.model_dump(by_alias=True) for view in site.views],
             "opening": {"from": site.opening.start, "to": site.opening.end} if site.opening else None,
-            "events": bool(site.rules or site.gaps or site.notes.folders), "lab": site.lab is not None}
+            "events": bool(site.rules or site.gaps or site.notes.folders), "lab": site.lab is not None,
+            "overview": bool(site.overview)}
+
+# The moment to show the plant at; the newest reading without one
+class Moment(BaseModel):
+    at: AwareDatetime | None = None
+
+# The plant at one moment: what each part was doing and since when, what it measured, and which alarms were on
+@app.post("/overview")
+def get_overview(moment: Moment):
+    # What the plant was like at a moment does not change, only which moment is the newest
+    now = answers.get(("newest", moment.at), lambda: newest_moment(acq, site, catalog(), moment.at), seconds=20)
+    if now is None:
+        return {"at": None, "parts": [], "events": [], "days": EVENTS_BACK.days, "days_old": 0}
+    plant = answers.get(("overview", now), lambda: plant_overview(acq, site, catalog(), now), seconds=6 * 3600)
+    return {**plant, "days_old": max((datetime.now(timezone.utc) - now).days, 0)}
 
 # A stretch of time, with its time zone
 class Window(BaseModel):

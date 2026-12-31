@@ -345,3 +345,165 @@
     background: var(--code-bg);
   }
 }
+
+/* ---- the overview: the plant at one moment ---- */
+
+.overview {
+  --series: #257de0; /* the color of the small curves, that of the plots */
+
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: opacity 0.15s;
+
+  strong {
+    color: var(--text-h);
+    font-weight: 600;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    --series: #338ced;
+  }
+}
+
+/* an earlier moment, while the one asked for is being read */
+.overview--stale {
+  opacity: 0.45;
+}
+
+.overview-alarms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--text);
+}
+
+.overview-alarms--none {
+  border-inline-start-color: #2f9e44;
+}
+
+.overview-alarms--on {
+  border-inline-start-color: #dc3c3d;
+}
+
+/* text that is a button */
+.overview-alarm,
+.overview-more,
+.overview-name,
+.overview-plot {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.overview-more {
+  margin-inline-start: auto;
+}
+
+/* as many cards beside each other as there is room for, in the order of the water */
+.overview-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 10px;
+}
+
+.overview-part {
+  padding: 8px 12px 10px;
+  border: 1px solid var(--border);
+
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 2px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    line-height: 1.75;
+  }
+
+  table + table {
+    margin-top: 4px;
+    border-top: 1px solid var(--border);
+  }
+
+  th {
+    width: 48%;
+    padding: 0;
+    font-weight: 400;
+    text-align: start;
+  }
+
+  td {
+    padding: 0 0 0 8px;
+    white-space: nowrap;
+  }
+}
+
+.overview-plot {
+  font-size: 12px;
+}
+
+.overview-state {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.overview-since,
+.overview-value {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.overview-value {
+  color: var(--text-h);
+
+  span {
+    display: inline-block; /* the units of a card stand below each other, so its numbers do too */
+    min-width: 3.2em;
+    color: var(--text);
+    font-size: 12px;
+    text-align: start;
+  }
+}
+
+/* a value that is old, or of a sensor that does not move */
+.overview-doubt {
+  .overview-value {
+    color: var(--text);
+  }
+
+  .overview-curve {
+    font-size: 12px;
+    font-style: italic;
+  }
+}
+
+.sparkline {
+  display: block;
+
+  polyline {
+    fill: none;
+    stroke: var(--series);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  circle {
+    fill: var(--series);
+  }
+}

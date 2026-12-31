@@ -26,15 +26,15 @@ function App() {
   const site = siteAnswer.state === 'ok' ? siteAnswer.data : null
   if (site) setClock(site.timezone, site.clock)
   // Which tab of the sidebar is selected. Until one is clicked: the page for operators where the backend was given a
-  // site profile, which that page is made of, and otherwise the GUI.
+  // site profile, which that page is made of (its overview, where the profile has one), and otherwise the GUI.
   const [chosenView, setView] = useState<ViewId | null>(null)
-  const view = chosenView ?? (site && site.name !== '' ? 'trends' : 'gui')
+  const view = chosenView ?? (site && site.name !== '' ? (site.overview ? 'overview' : 'trends') : 'gui')
   // The pages about the plant are on the page from the first time one is opened, since they read weeks of history
-  const plantPage = view === 'trends' || view === 'alarms' || view === 'lab'
+  const plantPage = view === 'overview' || view === 'trends' || view === 'alarms' || view === 'lab'
   const [plantOpened, setPlantOpened] = useState(false)
   if (plantPage && !plantOpened) setPlantOpened(true)
-  // Only a site profile says what an alarm is, and where the lab results are
-  const without: ViewId[] = [...(site?.events ? [] : ['alarms' as const]), ...(site?.lab ? [] : ['lab' as const])]
+  // Only a site profile says what belongs on an overview, what an alarm is, and where the lab results are
+  const without: ViewId[] = [...(site?.overview ? [] : ['overview' as const]), ...(site?.events ? [] : ['alarms' as const]), ...(site?.lab ? [] : ['lab' as const])]
   const menuId = useId() // a page-unique id, so the menu button can say which element it opens
   // The dashboards of the Dashboard page, each with its plots. They live here because two pages use them: the
   // Streams page adds a plot to one and the Dashboard page shows them. useState(loadDashboards) reads them from
@@ -85,7 +85,7 @@ function App() {
               <DriversWindow />
             </div>
           </div>
-          {/* Plant trends, Alarms and Lab check: three panels that share a stretch of time */}
+          {/* Plant overview, Plant trends, Alarms and Lab check: panels that share a stretch of time */}
           {plantOpened && site ? (
             <PlantPages site={site} view={view} onView={setView} />
           ) : (

@@ -123,6 +123,12 @@ class Lab(Part):
     window_minutes: float = 30  # a sensor is averaged over this long before and after a sample
     multiplexers: list[Multiplexer] = []
 
+class OverviewPart(Part):
+    """A part of the plant on the overview: the signals that say what it is doing and what it measures."""
+    label: str
+    states: list[str] = []
+    values: list[str] = []
+
 class Site(Part):
     name: str = ""
     # The time zone times are shown in; None for the zone of the browser. 'UTC' shows a time as it is stored, which
@@ -137,6 +143,7 @@ class Site(Part):
     signals: dict[str, Signal] = {}
     views: list[View] = []
     opening: Opening | None = None
+    overview: list[OverviewPart] = []
     rules: list[Rule] = []
     gaps: Gaps | None = None
     notes: Notes = Notes()

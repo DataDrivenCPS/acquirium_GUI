@@ -1,11 +1,11 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
 import { clockName, setClock } from '../src/clock'
 import { CPU, PUMP_STATE } from './support/fixtures'
 import { mockFetch, requestBodies } from './support/mockFetch'
-import { PLANT, SITE } from './support/site'
+import { EVENTS, INF_TOC, OUTAGE, PLANT, SITE } from './support/site'
 
 describe('App', () => {
   beforeEach(() => localStorage.clear()) // the dashboards are kept in the browser (see dashboards.ts)
@@ -176,5 +176,30 @@ describe('App', () => {
     // the pages that only a site profile can fill have a tab now
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Acquirium GUI', 'Plant trends', 'Alarms', 'Lab check', 'Streams', 'Dashboard', 'Documentation'])
     setClock(null, '') // back to this computer's clock, for the other tests
+  })
+
+  it('opens on the overview of the plant where the profile has one, and goes from there to the alarms and the plot', async () => {
+    const at = '2026-09-01T12:00:00+00:00'
+    const plant = {
+      at, days: 7, days_old: 0, events: [{ ...OUTAGE, on: true }],
+      parts: [{ label: 'Influent', states: [], values: [{ point: INF_TOC.point, label: 'Influent TOC', unit: 'ppm', value: 8, time: at, late: false, still: false, curve: [] }] }],
+    }
+    const fetchMock = mockFetch({
+      'GET /api/site': { body: { ...SITE, overview: true } }, 'GET /api/streams?readings=false': { body: { source: 'live', streams: PLANT } },
+      'POST /api/overview': { body: plant }, 'POST /api/events': { body: EVENTS }, 'POST /api/events/context': { body: { signals: [] } },
+    })
+    render(<App />)
+    const user = userEvent.setup()
+    expect(await screen.findByRole('tab', { name: 'Plant overview', selected: true })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /Running on battery for/ }))
+    expect(screen.getByRole('tab', { name: 'Alarms', selected: true })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'About: Running on battery' })).toBeInTheDocument()
+    await vi.waitFor(() => expect(requestBodies(fetchMock, 'POST /api/events')).toContainEqual({ start: '2026-08-25T12:00:00.000Z', end: '2026-09-01T12:01:00.000Z' }))
+
+    await user.click(screen.getByRole('tab', { name: 'Plant overview' }))
+    await user.click(screen.getByRole('button', { name: 'Influent TOC' }))
+    expect(screen.getByRole('tab', { name: 'Plant trends', selected: true })).toBeInTheDocument()
+    await vi.waitFor(() => expect(requestBodies(fetchMock, 'POST /api/streams/series')).toContainEqual(expect.objectContaining({ points: [INF_TOC.point], start: '2026-08-29T12:00:00.000Z' })))
+    setClock(null, '')
   })
 })
