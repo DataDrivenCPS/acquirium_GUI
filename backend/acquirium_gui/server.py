@@ -3,14 +3,16 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo
 from fastapi import FastAPI, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 import acquirium as acquirium_lib
+from acquirium_gui.cache import Cache
 from acquirium_gui.config import load_config
 from acquirium_gui.drivers import live_drivers
 from acquirium_gui.events import event_context, find_events
@@ -81,6 +83,7 @@ async def lifespan(app: FastAPI):
     load_settings()
     site = load_site(startup_options.site) if startup_options.site else EMPTY  # first: a bad profile stops the start
     _catalog.clear()
+    answers.clear()
     address, config_path = resolve_startup(startup_options)
     if address:
         config = None
@@ -89,6 +92,7 @@ async def lifespan(app: FastAPI):
         config = load_config(config_path) if config_path else None
         acq = acquirium_lib.init(config=config['path'] if config else None)
     attached = bool(address)
+    threading.Thread(target=prepare_opening, daemon=True).start()  # daemon: a slow answer must not hold up a stop
     try:
         yield
     finally:
@@ -224,6 +228,27 @@ def catalog() -> list[dict]:
         _catalog.update(at=time.monotonic(), streams=named(acq, site, live_streams(acq, readings=False)))
     return _catalog["streams"]
 
+# The answers of the questions that take Acquirium seconds: what happened, and the sensors against the lab
+answers = Cache()
+
+# An answer about days that are over is kept for hours, since hardly any reading of them still arrives; one about today for a minute
+def answered(question: str, window: "Window", work_out):
+    over = datetime.now(timezone.utc) - window.end > timedelta(days=2)
+    return answers.get((question, window.start, window.end), work_out, seconds=6 * 3600 if over else 60)
+
+# Works out what the pages show when they are first opened, so that the first visitor does not wait for it
+def prepare_opening():
+    if site.opening is None or site.timezone is None:  # without a zone it is the browser that knows when the opening is
+        return
+    try:
+        start, end = (datetime.fromisoformat(edge).replace(tzinfo=ZoneInfo(site.timezone)) for edge in (site.opening.start, site.opening.end))
+        window = Window(start=start, end=end)
+        events(window)
+        if site.lab is not None:
+            get_lab_check(window)
+    except Exception:  # the pages ask again, and show what is wrong
+        logger.warning("Could not prepare the opening pages", exc_info=True)
+
 # What the page needs to know about the plant before anything is picked: its name and clock, the places and the
 # parameters to pick streams by, ready-made selections, and what the site profile makes possible
 @app.get("/site")
@@ -247,7 +272,7 @@ class Window(BaseModel):
 # What happened in a stretch of time: the alarms of the site profile, gaps in the recording, and operator notes
 @app.post("/events")
 def events(window: Window):
-    return find_events(acq, site, catalog(), window.start, window.end)
+    return answered("events", window, lambda: find_events(acq, site, catalog(), window.start, window.end))
 
 class ContextRequest(Window):
     rule: str
@@ -261,7 +286,7 @@ def events_context(request: ContextRequest):
 @app.post("/lab/check")
 def get_lab_check(window: Window):
     try:
-        return lab_check(acq, site, catalog(), window.start, window.end)
+        return answered("lab", window, lambda: lab_check(acq, site, catalog(), window.start, window.end))
     except ValueError as error:  # no [lab] in the profile
         return rejected(error)
 

@@ -18,6 +18,7 @@ def api(monkeypatch):
     monkeypatch.setattr(server, "acq", plant.acq)
     monkeypatch.setattr(server, "site", PROFILE)
     monkeypatch.setattr(server, "catalog", lambda: STREAMS)
+    server.answers.clear()
     monkeypatch.setattr(timeseries, "_post", plant.post)
     return TestClient(app=server.app)
 
@@ -52,3 +53,15 @@ def test_refusals(api):
     assert api.get("/streams/export", params={"start": DAY["end"], "end": DAY["start"], "point": "urn:a"}).status_code == 400
     assert api.post("/events", json={"start": DAY["end"], "end": DAY["start"]}).status_code == 422
     assert "no [lab] table" in api.post("/lab/check", json=DAY).json()["detail"]
+
+# Asserts that what happened in the opening range is worked out at the start, so that the page has it at once, also when it writes the same moments in another zone
+@pytest.mark.fast
+def test_the_opening_is_prepared(api, monkeypatch):
+    asked = []
+    monkeypatch.setattr(server, "find_events", lambda acq, site, streams, start, end: asked.append((start, end)) or {"events": [], "notes": []})
+    server.prepare_opening()
+    assert asked == [(at(0), at(24))]
+    assert api.post("/events", json={"start": "2026-08-31T17:00:00-07:00", "end": "2026-09-01T17:00:00-07:00"}).json() == {"events": [], "notes": []}
+    assert len(asked) == 1
+    api.post("/events", json={**DAY, "end": at(25).isoformat()})
+    assert len(asked) == 2
