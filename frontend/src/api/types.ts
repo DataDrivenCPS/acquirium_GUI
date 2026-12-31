@@ -123,6 +123,40 @@ export type Site = {
   events: boolean // whether the profile has alarm rules or notes
   lab: boolean // whether it has lab results
   overview: boolean // whether it says what belongs on the overview of the plant
+  filters: string | null // the name of the page of the filter runs; null without filters in the profile
+}
+
+// POST /api/filters/runs: how each filter did from one backwash to the next.
+// One thing measured before and after the filters during a run: [in, out] by the lab and by the sensors, null where
+// nothing was measured. grams is how much of it the filter was given in all.
+export type FilterWater = { label: string; unit: string | null; lab: [number | null, number | null]; sensor: [number | null, number | null]; grams: number | null }
+// One run. hours and volume count only the time with water flowing. flows and valves are the usual flow and valve
+// opening (%) at the beginning and at the end of it, and change_percent how much more (below 0: less) flow each percent
+// of opening gave at the end. curve has [hours since the backwash, flow, valve opening]. whole says whether a backwash
+// began and ended it; also has the other states the filter was in, such as standby, and for how many hours.
+export type FilterRun = {
+  start: string
+  end: string
+  hours: number
+  volume: number | null
+  flow: number
+  flows: [number | null, number | null]
+  valves: [number | null, number | null]
+  change_percent: number | null
+  curve: [hour: number, flow: number | null, valve: number | null][]
+  water: FilterWater[]
+  whole: [boolean, boolean]
+  also: { state: string; hours: number }[]
+}
+// points: the streams of the filter to plot: its state, its flow and, where it has one, its valve
+export type FilterUnit = { label: string; points: string[]; runs: FilterRun[] }
+export type FilterRunsResponse = {
+  flow_unit: string | null
+  volume_unit: string | null
+  area: number | null // of one filter, in area_unit
+  area_unit: string
+  clogged_percent: number // a run that lost more permeability than this ended clogged
+  units: FilterUnit[]
 }
 
 export type Severity = 'alarm' | 'warning' | 'info'

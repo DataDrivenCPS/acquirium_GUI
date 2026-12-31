@@ -59,6 +59,7 @@ not in the code:
 | `overview` | the parts of the plant on the Plant overview page, each with the signals that say what it is doing and what it measures |
 | `rules`, `gaps` | what counts as an event. A rule is a list of conditions (a state, or above/below a value) that must hold together |
 | `notes` | folders of operator notes and shutdown reasons |
+| `filters` | filters that run until they are backwashed: the signals of each (state, flow, valve), which states are a backwash, and what is measured before and after them. Gives the page of the filter runs, which `label` names. With the `area` of one filter it also shows the load |
 | `multiplexers` | analyzers that take turns between places: the signal, which place each valve lets through, since when the valves mean that, and `flush_minutes`, how long after a switch the line still holds water of the place before. The page then has a line per place, made from the readings of its turns, in the plot, the lab check and the CSV |
 | `lab` | how a workbook of lab results is read, and the tolerance for a sensor |
 
@@ -102,6 +103,7 @@ Paths are shown without the `/api` prefix (`GET /api/streams`, and so on). Each 
 | `GET /streams/export` | the readings of chosen streams as a CSV file (`?point=&point=&start=&end=`, and `every=` seconds for means), written as it is read |
 | `GET /site` | the plant's name and clock, the places and parameters to pick by, and the ready-made views |
 | `POST /events` | what happened between `start` and `end`: when a rule was on, when nothing was recorded, and the operator notes |
+| `POST /filters/runs` | the runs of each filter, from one backwash to the next, that have a part between `start` and `end`: hours in use, volume, flow and valve opening at the beginning and the end, the permeability lost (the flow for each percent the valve is open), a curve by the hours since the backwash, and what went in and came out by lab and sensor |
 | `POST /events/context` | what the signals that matter for a `rule` read before, during and after an event |
 | `POST /lab/check` | every lab result between `start` and `end` beside what the sensor of the same place read, and how far off it was |
 | `GET /drivers` | the drivers Acquirium runs |
@@ -145,6 +147,10 @@ acquirium_gui/
   site.py            the site profile: load_site(path), named(acq, site, streams) gives streams their operator labels, places and parameters
   events.py          find_events(...): rules -> spans of time -> events with their notes; event_context(...)
   notes.py           read_notes(site), shutdown_reasons(site): the operators' text files
+  overview.py        plant_overview(...): the plant at one moment
+  shared.py          an analyzer that takes turns between places -> a line for each place
+  runs.py            filter_runs(...): how filters did from one backwash to the next
+  cache.py           Cache: keeps the answers of slow questions for a while
   lab.py             import of lab workbooks (python -m acquirium_gui.lab), lab_samples(...) for the plot, lab_check(...)
   export.py          csv_rows(...): the CSV file, piece by piece
   drivers.py         live_drivers(address): Acquirium's GET /drivers/list (its Python client has no call for it)

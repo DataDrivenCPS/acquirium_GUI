@@ -1,19 +1,18 @@
 import { useCallback, useState } from 'react'
-import type { EventsResponse, LabCheckResponse, PlantEvent, Site, SiteView, StreamsResponse } from '../../api/types'
+import type { EventsResponse, FilterRunsResponse, LabCheckResponse, PlantEvent, Site, SiteView, StreamsResponse } from '../../api/types'
 import { useDebouncedPost } from '../../hooks/useDebouncedPost'
 import { usePolledJson } from '../../hooks/usePolledJson'
 import { toBoxTime, windowBetween } from '../plot/chart'
+import type { PlantView } from '../sidebar/pages'
 import AlarmsView from './AlarmsView'
 import LabView from './LabView'
 import OverviewView from './OverviewView'
+import RunsView from './RunsView'
 import { sameSpan, type Span } from './period'
 import { pointsOf } from './picker'
 import { aroundEvent } from './span'
 import TrendsView, { type Opening } from './TrendsView'
 import './Trends.css'
-
-// The pages made of the site profile: tabs of the sidebar
-export type PlantView = 'overview' | 'trends' | 'alarms' | 'lab'
 
 const DAY = 86_400_000
 const PLOTTED_BEFORE = 3 * DAY // how much is plotted of a signal of the overview, up to the moment that was shown
@@ -24,8 +23,8 @@ type PlantPagesProps = {
   onView: (view: PlantView) => void // go to one of the pages
 }
 
-// The pages about the plant: Plant overview, Plant trends, Alarms and Lab check, each the panel of its tab. The last
-// three look at the same stretch of time: another range on one page is the range of all. A zoom into the plot is only
+// The pages about the plant: Plant overview, Plant trends, Alarms, the filter runs and Lab check, each the panel of its
+// tab. All but the first look at the same stretch of time: another range on one page is the range of all. A zoom into the plot is only
 // a closer look and changes no other page. The overview shows one moment. A signal, an event or a lab stream can be
 // sent to the plot, and an event of the overview or over the plot to the Alarms page.
 // What there is to pick, what counts as an event and which lab results exist all come from the backend's site
@@ -37,10 +36,11 @@ function PlantPages({ site, view, onView }: PlantPagesProps) {
   const [span, setSpan] = useState<Span | null>(() => site.opening && windowBetween(site.opening.from, site.opening.to))
   const [opening, setOpening] = useState<Opening>({ number: 0, choice: site.opening ?? { range: 'week' } })
   const [event, setEvent] = useState<PlantEvent | null>(null) // the event chosen on the Alarms page
-  // The Alarms and the Lab check page ask the backend from the first time they are opened
-  const [opened, setOpened] = useState({ alarms: false, lab: false })
-  if ((view === 'alarms' || view === 'lab') && !opened[view]) setOpened({ ...opened, [view]: true })
+  // These pages ask the backend from the first time they are opened
+  const [opened, setOpened] = useState({ alarms: false, runs: false, lab: false })
+  if ((view === 'alarms' || view === 'runs' || view === 'lab') && !opened[view]) setOpened({ ...opened, [view]: true })
   const events = useDebouncedPost<EventsResponse>('/api/events', opened.alarms && site.events ? span : null)
+  const runs = useDebouncedPost<FilterRunsResponse>('/api/filters/runs', opened.runs && site.filters ? span : null)
   const check = useDebouncedPost<LabCheckResponse>('/api/lab/check', opened.lab && site.lab ? span : null)
 
   const listed = streams.state === 'ok' ? streams.data.streams : []
@@ -101,6 +101,9 @@ function PlantPages({ site, view, onView }: PlantPagesProps) {
       </div>
       <div role="tabpanel" id="panel-alarms" aria-labelledby="tab-alarms" hidden={view !== 'alarms'}>
         {opened.alarms && <AlarmsView span={span} onSpan={range} events={events} chosen={event} onChoose={setEvent} onPlot={(one, chosen) => plot(chosen, aroundEvent(one))} />}
+      </div>
+      <div role="tabpanel" id="panel-runs" aria-labelledby="tab-runs" hidden={view !== 'runs'}>
+        {opened.runs && <RunsView span={span} onSpan={range} runs={runs} onPlot={plot} />}
       </div>
       <div role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" hidden={view !== 'lab'}>
         {opened.lab && <LabView site={site} span={span} onSpan={range} check={check} onPlot={(chosen) => plot(chosen)} />}

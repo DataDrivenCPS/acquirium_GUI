@@ -22,6 +22,7 @@ from acquirium_gui.settings import SETTINGS_FILE, Settings
 from acquirium_gui.lab import lab_check, lab_samples
 from acquirium_gui.overview import EVENTS_BACK, newest_moment, plant_overview
 from acquirium_gui.query_builder import QuerySpec, ResolveRequest, ResultOptions, query_attributes, resolve_text, run_query, run_streams, to_python
+from acquirium_gui.runs import filter_runs
 from acquirium_gui.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
 from acquirium_gui.series import MAX_SERIES, RangeError, stream_series
 from acquirium_gui.shared import with_shared
@@ -259,6 +260,8 @@ def prepare_opening():
             streams_series(SeriesRequest(points=sorted(view_points(site.views[0], catalog())), start=start, end=end, spread=True))
         if site.lab is not None:
             get_lab_check(window)
+        if site.filters is not None:
+            get_filter_runs(window)
     except Exception:  # the pages ask again, and show what is wrong
         logger.warning("Could not prepare the opening pages", exc_info=True)
 
@@ -270,7 +273,7 @@ def get_site():
             "views": [view.model_dump(by_alias=True) for view in site.views],
             "opening": {"from": site.opening.start, "to": site.opening.end} if site.opening else None,
             "events": bool(site.rules or site.gaps or site.notes.folders), "lab": site.lab is not None,
-            "overview": bool(site.overview)}
+            "overview": bool(site.overview), "filters": site.filters.label if site.filters else None}
 
 # The moment to show the plant at; the newest reading without one
 class Moment(BaseModel):
@@ -309,6 +312,14 @@ class ContextRequest(Window):
 @app.post("/events/context")
 def events_context(request: ContextRequest):
     return {"signals": event_context(acq, site, catalog(), request.rule, request.start, request.end)}
+
+# How the filters did from one backwash to the next, for each run with a part in a stretch of time
+@app.post("/filters/runs")
+def get_filter_runs(window: Window):
+    try:
+        return answered("filters", window, lambda: filter_runs(acq, site, catalog(), window.start, window.end))
+    except ValueError as error:  # no [filters] in the profile
+        return rejected(error)
 
 # Every lab result in a stretch of time beside what the sensor of the same place read then
 @app.post("/lab/check")

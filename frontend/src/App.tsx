@@ -9,7 +9,8 @@ import type { PlotSaving } from './components/plot/PlotWindow'
 import QueryWorkspace from './components/query/QueryWorkspace'
 import SettingsPanel from './components/settings/SettingsPanel'
 import MenuButton from './components/sidebar/MenuButton'
-import Sidebar, { VIEWS, type ViewId } from './components/sidebar/Sidebar'
+import { pageName, PLANT_VIEWS, type ViewId } from './components/sidebar/pages'
+import Sidebar from './components/sidebar/Sidebar'
 import StatusPanel from './components/status/StatusPanel'
 import StreamsView from './components/streams/StreamsView'
 import StreamsWindow from './components/streams/StreamsWindow'
@@ -30,11 +31,13 @@ function App() {
   const [chosenView, setView] = useState<ViewId | null>(null)
   const view = chosenView ?? (site && site.name !== '' ? (site.overview ? 'overview' : 'trends') : 'gui')
   // The pages about the plant are on the page from the first time one is opened, since they read weeks of history
-  const plantPage = view === 'overview' || view === 'trends' || view === 'alarms' || view === 'lab'
+  const plantPage = PLANT_VIEWS.some((one) => one === view)
   const [plantOpened, setPlantOpened] = useState(false)
   if (plantPage && !plantOpened) setPlantOpened(true)
-  // Only a site profile says what belongs on an overview, what an alarm is, and where the lab results are
-  const without: ViewId[] = [...(site?.overview ? [] : ['overview' as const]), ...(site?.events ? [] : ['alarms' as const]), ...(site?.lab ? [] : ['lab' as const])]
+  // Only a site profile says what belongs on an overview, what an alarm is, which filters there are, and where the lab
+  // results are. It also names the page of the filters.
+  const without: ViewId[] = [...(site?.overview ? [] : ['overview' as const]), ...(site?.events ? [] : ['alarms' as const]), ...(site?.filters ? [] : ['runs' as const]), ...(site?.lab ? [] : ['lab' as const])]
+  const names = { runs: site?.filters ?? undefined }
   const menuId = useId() // a page-unique id, so the menu button can say which element it opens
   // The dashboards of the Dashboard page, each with its plots. They live here because two pages use them: the
   // Streams page adds a plot to one and the Dashboard page shows them. useState(loadDashboards) reads them from
@@ -63,7 +66,7 @@ function App() {
       <header className="app-header">
         <div className="app-title">
           <MenuButton controls={menuId} open={menuOpen} onToggle={() => setMenuOpen(!menuOpen)} />
-          <h1>{VIEWS.find((tab) => tab.id === view)?.label}</h1> {/* h1 is the page's main heading: the name of the selected tab */}
+          <h1>{pageName(view, names)}</h1> {/* h1 is the page's main heading: the name of the selected tab */}
           {site && site.name !== '' && <span className="app-site">{site.name}</span>}
         </div>
         <div className="app-header-buttons">
@@ -72,7 +75,7 @@ function App() {
         </div>
       </header>
       <div className="app-body">
-        <Sidebar id={menuId} open={menuOpen} view={view} without={without} onSelect={setView} />
+        <Sidebar id={menuId} open={menuOpen} view={view} without={without} names={names} onSelect={setView} />
         <main className="app-main">
           {/* each tab's panel is hidden, not removed, when its tab is not selected, so a query being built is
               still there when the user comes back from the documentation */}
@@ -85,7 +88,7 @@ function App() {
               <DriversWindow />
             </div>
           </div>
-          {/* Plant overview, Plant trends, Alarms and Lab check: panels that share a stretch of time */}
+          {/* Plant overview, Plant trends, Alarms, the filter runs and Lab check: panels that share a stretch of time */}
           {plantOpened && site ? (
             <PlantPages site={site} view={view} onView={setView} />
           ) : (

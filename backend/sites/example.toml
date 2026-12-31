@@ -74,3 +74,14 @@ minutes = 10
 merge_minutes = 60
 context = ["Filter-1 Pressure (psi)", "Filter-1 Flow (GPM)"]
 words = 'filter|backwash|pressure'
+
+# ---------- filters, from one backwash to the next ----------
+
+[filters]
+label = "Filter runs"
+backwash = ["Drain", "Backwash"]
+washed = ["Backwash"] # a backwash that stopped after its drain cleaned nothing
+run = ["Run"]
+min_flow = 0.5 # a flow meter at rest reads up to this
+units = [{ label = "Filter 1", state = "Filter-1 State", flow = "Filter-1 Flow (GPM)", valve = "Filter-1 Flow Valve (%)" }]
+water = [{ label = "Turbidity", before = "Inlet Turbidity (NTU)", after = "Filter Turbidity (NTU)" }]

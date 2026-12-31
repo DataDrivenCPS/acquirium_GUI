@@ -507,3 +507,77 @@
     fill: var(--series);
   }
 }
+
+/* ---- the filter runs ---- */
+
+.window--run {
+  --series: #257de0; /* the color of the chosen run, that of the plots */
+
+  @media (prefers-color-scheme: dark) {
+    --series: #338ced;
+  }
+}
+
+/* the runs of a filter, and beside them the run that is chosen; below each other on a narrow screen */
+.runs-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+
+  /* a year of runs scrolls in its block, so the run that is chosen stays beside it */
+  .window--runs .window-body {
+    max-height: max(300px, calc(100svh - 420px));
+    overflow: auto;
+  }
+
+  .window--runs :is(td, th) {
+    padding-inline: 6px;
+  }
+
+  /* what else the filter did can be a few words long */
+  .window--runs td:last-child {
+    min-width: 9em;
+    white-space: normal;
+  }
+
+  > .window {
+    grid-area: auto !important; /* a block names its own cell, which this grid does not have */
+  }
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.run-charts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.run-other {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1;
+  stroke-opacity: 0.35;
+}
+
+.run-key {
+  margin: 0;
+  font-size: 12px;
+}
+
+.run-key-line {
+  display: inline-block;
+  width: 18px;
+  margin-inline: 2px 4px;
+  border-top: 2px solid var(--series);
+  vertical-align: middle;
+}
+
+.run-key-line--other {
+  margin-inline-start: 12px;
+  border-top: 1px solid var(--text);
+}

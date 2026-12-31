@@ -200,6 +200,16 @@ describe('the pages about the plant', () => {
     })
   })
 
+  it('reads the filter runs of the same range once their page is opened, and none without filters in the profile', async () => {
+    const runs = { 'POST /api/filters/runs': { body: { flow_unit: null, volume_unit: null, area: null, area_unit: '', clogged_percent: 10, units: [] } } }
+    const fetchMock = mockFetch({ 'GET /api/streams?readings=false': { body: { source: 'live', streams: [] } }, ...runs })
+    const { rerender } = render(<PlantPages site={{ ...SITE, filters: 'BAF runs' }} view="runs" onView={() => {}} />)
+    expect(await screen.findByText('No filter was in use in this range.')).toBeInTheDocument()
+    expect(requestBodies(fetchMock, 'POST /api/filters/runs')).toEqual([{ start: '2026-09-01T00:00:00.000Z', end: '2026-09-02T00:00:00.000Z' }])
+    rerender(<PlantPages key="other" site={SITE} view="runs" onView={() => {}} />)
+    expect(requestBodies(fetchMock, 'POST /api/filters/runs')).toHaveLength(1)
+  })
+
   it('looks at the same range on every page', async () => {
     const fetchMock = backend()
     const user = await open('alarms')

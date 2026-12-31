@@ -14,8 +14,11 @@ type EventTrackProps = {
 
 // What happened, over the charts and on their time axis: a row for each kind of event with a bar for each time it was
 // on, and a row with a mark for each operator note. A click on a bar or a mark shows what is known about it.
-function EventTrack({ place: { period, left, right }, events, notes, chosen, onChoose, onNote }: EventTrackProps) {
+function EventTrack({ place: { period, left, right }, events: known, notes: written, chosen, onChoose, onNote }: EventTrackProps) {
   if (period === null) return null
+  // Right after a zoom these are still those of the stretch before it: what lies outside would pile up at the edges
+  const events = known.filter((event) => Date.parse(event.end) >= period.start && Date.parse(event.start) <= period.end)
+  const notes = written.filter((note) => Date.parse(note.time) >= period.start && Date.parse(note.time) <= period.end)
   const kinds = [...new Map(events.map((event) => [event.rule, event])).values()]
   const share = (time: number) => Math.min(Math.max((time - period.start) / (period.end - period.start), 0), 1) * 100
   const row = (key: string, name: string, sign: string, tone: string, marks: React.ReactNode) => (

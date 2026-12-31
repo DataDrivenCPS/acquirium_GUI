@@ -123,6 +123,32 @@ class Lab(Part):
     tolerance_percent: float = 5
     window_minutes: float = 30  # a sensor is averaged over this long before and after a sample
 
+class FilterUnit(Part):
+    """One filter: the signals with its state, its flow, and how far the valve that controls the flow is open."""
+    label: str
+    state: str
+    flow: str
+    valve: str | None = None
+
+class FilterWater(Part):
+    """Something that is measured before and after the filters."""
+    label: str
+    before: str
+    after: str
+
+class Filters(Part):
+    """Filters that run until they are backwashed, and how to tell when that is."""
+    label: str = "Filter runs"  # the name of their page
+    backwash: list[str]  # the states of a backwash, from its first step to its last
+    washed: list[str] = []  # of these, the ones in which water goes through: without one it was broken off
+    run: list[str] = []  # the states of normal use; the page says how long a filter was in any other between two backwashes
+    min_flow: float = 0  # less is a flow meter at rest
+    clogged_percent: float = 10  # a run that lost more permeability than this is marked
+    area: float | None = None  # of one filter; with it the page shows the flow for each unit of area
+    area_unit: str = "ft²"
+    units: list[FilterUnit]
+    water: list[FilterWater] = []
+
 class OverviewPart(Part):
     """A part of the plant on the overview: the signals that say what it is doing and what it measures."""
     label: str
@@ -149,6 +175,7 @@ class Site(Part):
     notes: Notes = Notes()
     lab: Lab | None = None
     multiplexers: list[Multiplexer] = []
+    filters: Filters | None = None
     _folder: Path = PrivateAttr(default=Path("."))
 
     def path(self, relative: str) -> Path:

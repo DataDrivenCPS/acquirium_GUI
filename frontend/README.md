@@ -88,12 +88,15 @@ src/
                         With its `detail` prop (Plant trends) it also draws a pale band from the lowest to the highest reading,
                         lab results as diamonds in the chart of their sensor, and stretches of time to shade, it can put charts
                         of the same quantity on one scale (Same scale), and it has room for what a page adds over and under the charts (PlotDetail)
-    trends/             the pages about the plant, for operators: Plant trends, Alarms and Lab check. PlantPages holds
+    trends/             the pages about the plant, for operators: Plant overview, Plant trends, Alarms, the filter
+                        runs and Lab check. PlantPages holds
                         what they share: one stretch of time (a zoom into the plot changes no other page), the picked
                         streams, and the way from an event or a lab stream to the plot and back.
                         TrendsView: PickerGrid (a grid of parameters by places; picker.ts has the arithmetic) and the Plot
                         window with EventTrack over it (what happened, on the same time axis), EventPeek (a few words about
                         the mark that was clicked) and ExportCsv. AlarmsView: the list of events beside EventDetails.
+                        OverviewView: the plant at one moment. RunsView: each filter from one backwash to the next
+                        (filterRuns.ts has the arithmetic, RunCurves draws a run over the others).
                         LabView: sensors against the lab (labSummary.ts). RangeBar sets the range where there is no plot.
                         Everything comes from the backend's site profile (GET /api/site), so nothing in this folder is about
                         one plant. The GUI opens on Plant trends when there is a profile, and only then has the other two
@@ -123,7 +126,7 @@ tests/                  mirrors src/; tests/support/ holds setup.ts, mockFetch.t
 - Every panel is a `Window`: pass `title`, `area` (its cell in `.operator-grid`) and `source`, so sample data is
   flagged the same way everywhere. A new window also needs a cell in `grid-template-areas` in `App.css`, and its
   place in `App.tsx` must match its place on screen (that is the Tab key order; `tests/App.test.tsx` checks it).
-- A page is a sidebar tab: add it to `VIEWS` in `sidebar/Sidebar.tsx` and give it a `tabpanel` in `App.tsx`. A panel
+- A page is a sidebar tab: add it to `VIEWS` in `sidebar/pages.ts` and give it a `tabpanel` in `App.tsx`. A panel
   whose tab is not selected is hidden, not removed, so its components are on the page from the start. The Dashboard
   is the exception: its plots would each ask the backend for history before anyone looks at them.
 - The backend decides whether data is live or sample (`source: 'live' | 'sample'`); the frontend only shows it.

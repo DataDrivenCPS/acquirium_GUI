@@ -20,6 +20,7 @@ export const SITE: Site = {
   events: true,
   lab: true,
   overview: false, // the tests of the overview turn it on
+  filters: null, // and those of the filter runs
 }
 
 export const plantStream = (point: string, label: string, location: string, parameter: string, fields: Partial<Stream> = {}): Stream => ({
