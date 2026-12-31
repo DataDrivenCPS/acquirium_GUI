@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -366,6 +366,20 @@ describe('SeriesChart', () => {
     const numbers = container.querySelector('.chart-line')!.getAttribute('d')!.match(/-?\d+(\.\d+)?/g)!.map(Number)
     expect(numbers.every(Number.isFinite)).toBe(true)
     expect(chart().getByRole('status')).toHaveTextContent(/^0 PPM/)
+  })
+
+  it('draws its values on the scale it is given, to be compared with another chart', () => {
+    const ticks = (container: HTMLElement) => [...container.querySelectorAll('.chart-axis text, svg text')].map((text) => text.textContent)
+    const own = ticks(show().container)
+    cleanup()
+    const shared = ticks(show({ scale: [0, 100] }).container)
+    expect(own).not.toContain('100')
+    expect(shared).toContain('100')
+  })
+
+  it('says when its values are from an analyzer that places share', () => {
+    show({ series: { ...LINE, shared: { label: 'TOC analyzer', since: '2026-08-13T00:00:00+00:00' } } })
+    expect(chart().getByText('shared analyzer, while on this place')).toHaveAttribute('title', expect.stringContaining('(TOC analyzer)'))
   })
 
   it('has a button that takes it off the plot', async () => {

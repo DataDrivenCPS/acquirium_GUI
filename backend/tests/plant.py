@@ -16,7 +16,7 @@ def every_minute(start, end, value):
     count = round((end - start) * 60)
     return [(at(start + i / 60), value(start + i / 60) if callable(value) else value) for i in range(count)]
 
-AGGREGATES = {"mean": lambda values: sum(values) / len(values), "min": min, "max": max, "count": lambda values: float(len(values)),
+AGGREGATES = {"mean": lambda values: sum(values) / len(values), "sum": sum, "min": min, "max": max, "count": lambda values: float(len(values)),
               "first": lambda values: values[0], "last": lambda values: values[-1]}
 
 class Plant:

@@ -109,6 +109,7 @@ class Multiplexer(Part):
     parameter: str
     valves: dict[str, str]  # signal of a valve -> the location it lets through while ON
     since: str  # the valves mean this from here on (they have meant something else before)
+    flush_minutes: float = 0  # how long after a switch the line still holds water of the place before
 
 class Lab(Part):
     """How a workbook of lab results is read, and how a sensor is judged against it."""
@@ -121,7 +122,6 @@ class Lab(Part):
     columns: dict[str, LabColumn]
     tolerance_percent: float = 5
     window_minutes: float = 30  # a sensor is averaged over this long before and after a sample
-    multiplexers: list[Multiplexer] = []
 
 class OverviewPart(Part):
     """A part of the plant on the overview: the signals that say what it is doing and what it measures."""
@@ -148,6 +148,7 @@ class Site(Part):
     gaps: Gaps | None = None
     notes: Notes = Notes()
     lab: Lab | None = None
+    multiplexers: list[Multiplexer] = []
     _folder: Path = PrivateAttr(default=Path("."))
 
     def path(self, relative: str) -> Path:
@@ -302,6 +303,12 @@ def choices(site: Site, streams: list[dict]) -> dict:
     kinds = sorted({stream["parameter"] for stream in streams if stream.get("parameter")}, key=_spaced)
     return {"locations": [{"id": place, "label": _spaced(place)} for place in sorted(places, key=lambda place: (places[place], place))],
             "parameters": [{"id": kind, "label": _spaced(kind), "group": "Measurements", "detail": False} for kind in kinds]}
+
+def view_points(view: View, streams: list[dict]) -> list[str]:
+    """The points of a ready-made selection, as the page picks them (pointsOf in picker.ts)."""
+    return [stream["point"] for stream in streams
+            if not stream["hidden"] and stream["location"] is not None and stream["parameter"] is not None
+            and any(stream["parameter"] == pick.parameter and (not pick.locations or stream["location"] in pick.locations) for pick in view.pick)]
 
 class Signals:
     """Finds the streams a profile names: by the name in the control system or by point."""

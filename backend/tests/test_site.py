@@ -1,8 +1,8 @@
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
-from acquirium_gui.site import EMPTY, SiteError, choices, load_site, named
-from plant import site
+from acquirium_gui.site import EMPTY, SiteError, View, choices, load_site, named, view_points
+from plant import site, stream
 
 PROFILES = sorted((Path(__file__).resolve().parent.parent / "sites").glob("*.toml"))
 PROFILE = site(
@@ -69,6 +69,14 @@ def test_fallback_to_the_plant_model():
     assert [place["label"] for place in offered["locations"]] == ["Ozonation", "Reverse osmosis"]
     assert [parameter["label"] for parameter in offered["parameters"]] == ["Dissolved oxygen", "Pressure"]
     assert streams[0]["label"] == "a"
+
+# Asserts that a ready-made view picks what the page picks: its parameters, at its places or everywhere, without hidden streams
+@pytest.mark.fast
+def test_the_points_of_a_view():
+    streams = [stream("a", location="influent", parameter="toc"), stream("b", location="baf", parameter="toc"), stream("c", location="baf", parameter="flow"),
+               stream("d", location="uf", parameter="flow"), stream("e", location="baf", parameter="flow", hidden=True), stream("f", parameter="toc")]
+    view = View.model_validate({"label": "x", "pick": [{"parameter": "toc"}, {"parameter": "flow", "locations": ["baf"]}]})
+    assert view_points(view, streams) == ["urn:a", "urn:b", "urn:c"]
 
 # Asserts that each profile in sites/ (the example, and that of a plant kept there) loads, and that what its rules
 # and views name exists in it

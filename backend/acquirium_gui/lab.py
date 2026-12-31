@@ -14,10 +14,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
-from .events import overlap, state_spans
+from .events import overlap
 from .series import READERS
+from .shared import measured, open_valves
 from .site import Lab, LabPlace, Multiplexer, Signal, Signals, Site, full_label, lab_name, load_site
-from .timeseries import read_many, read_states
+from .timeseries import read_many
 
 # How many streams are declared in one request: Acquirium refuses a graph update that is much longer
 REGISTER_AT_ONCE = 8
@@ -141,7 +142,7 @@ def lab_check(acq: Any, site: Site, streams: list[dict], start: datetime, end: d
     # always). Where a shared analyzer serves the place it goes before the place's own stream, which only repeats it.
     pairs: list[tuple[dict, dict, Multiplexer | None]] = []
     for result in results:
-        shared = [multiplexer for multiplexer in lab.multiplexers
+        shared = [multiplexer for multiplexer in site.multiplexers
                   if multiplexer.parameter == result["parameter"] and result["number"] is None
                   and result["location"] in multiplexer.valves.values() and signals.uri(multiplexer.signal)]
         pairs += [(result, signals.get(multiplexer.signal), multiplexer) for multiplexer in shared]
@@ -152,13 +153,13 @@ def lab_check(acq: Any, site: Site, streams: list[dict], start: datetime, end: d
     with ThreadPoolExecutor(READERS) as pool:
         # one read of the whole stretch is far quicker than one for each sample
         levels_read = pool.submit(_levels, acq.address, list(sensors.values()), first, last)
-        turns = list(pool.map(lambda multiplexer: open_valves(acq.address, signals, multiplexer, first, last), lab.multiplexers))
+        turns = list(pool.map(lambda multiplexer: open_valves(acq.address, signals, multiplexer, first, last), site.multiplexers))
         read = levels_read.result()
 
     rows: dict[tuple[str, str], dict] = {}
     for result, sensor, multiplexer in pairs:
         let_through = None if multiplexer is None else next(
-            spans[result["location"]] for owner, spans in zip(lab.multiplexers, turns) if owner is multiplexer)
+            measured(multiplexer, spans[result["location"]]) for owner, spans in zip(site.multiplexers, turns) if owner is multiplexer)
         for sample in samples[result["point"]]:
             time = datetime.fromisoformat(sample["time"])
             spans = [(time - around, time + around)]
@@ -210,20 +211,6 @@ def _sensors(site: Site, streams: list[dict], result: dict) -> list[dict]:
     return [stream for stream in streams if not stream["lab"] and not stream["hidden"]
             and site.signals.get(stream["signal"] or stream["model_label"] or "", Signal()).compare
             and all(stream[key] == result[key] for key in ("location", "number", "parameter"))]
-
-def _since(text: str) -> datetime:
-    return datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
-
-def open_valves(address: str, signals: Signals, multiplexer: Multiplexer, start: datetime, end: datetime) -> dict[str, list[tuple[datetime, datetime]]]:
-    """When a shared analyzer was on each of its places between start and end: while a valve of that place was ON, and
-    not before the time from which the valves mean what the profile says."""
-    places: dict[str, list[tuple[datetime, datetime]]] = {location: [] for location in multiplexer.valves.values()}
-    start = max(start, _since(multiplexer.since))
-    valves = {signals.uri(valve): location for valve, location in multiplexer.valves.items() if signals.uri(valve)}
-    if start < end:
-        for uri, seen in read_states(address, list(valves), start, end).items():
-            places[valves[uri]] += state_spans(seen, ["ON"])
-    return {location: sorted(spans) for location, spans in places.items()}
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m acquirium_gui.lab", description="Import a workbook of lab results into Acquirium")

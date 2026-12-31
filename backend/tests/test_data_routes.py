@@ -25,6 +25,7 @@ GRAPH = {"nodes": [{"id": "urn:swro/P1", "label": "High-pressure Pump P1", "clas
 def api(monkeypatch):
     """A TestClient against a stand-in Acquirium. The lifespan never runs, so no real server starts."""
     monkeypatch.setattr(server, "acq", SimpleNamespace(address=ACQUIRIUM_ADDRESS))
+    server.answers.clear()
     return TestClient(app=app)
 
 # ---------- /streams ----------
@@ -122,6 +123,16 @@ def test_streams_series_refused_window(api, monkeypatch):
     response = api.post("/streams/series", json={"points": ["ns1:cpu_percent"], "start": "2026-12-02T00:00:00Z", "end": "2026-12-01T00:00:00Z"})
     assert response.status_code == 400
     assert response.json()["detail"] == "The start of the range must be before its end"
+
+# Asserts that a plot of days that are over is read once however often it is asked for, and one counted back from the newest reading each time
+@pytest.mark.fast
+def test_streams_series_are_kept(api, monkeypatch):
+    seen = []
+    monkeypatch.setattr(server, "stream_series", lambda acq, points, span, window: seen.append(points) or SERIES)
+    over = {"points": ["ns1:cpu_percent"], "start": "2026-08-01T00:00:00Z", "end": "2026-08-04T00:00:00Z"}
+    for body in (over, over, {**over, "points": ["ns1:mem"]}, {"points": ["ns1:mem"]}, {"points": ["ns1:mem"]}):
+        assert api.post("/streams/series", json=body).json() == SERIES
+    assert seen == [["ns1:cpu_percent"], ["ns1:mem"], ["ns1:mem"], ["ns1:mem"]]
 
 # Asserts that an Acquirium too old to summarize readings is reported as a 501 with the reason, not as a crash
 @pytest.mark.fast

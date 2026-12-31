@@ -86,8 +86,9 @@ export type SeriesStates = { names: string[]; spans: [first: number, last: numbe
 // (ISO 8601, in order) and the mean of them; a bucket with no number is left out. states is about its text
 // readings, and null for a stream that has none in the stretch of time.
 // Asked with { spread: true }, it also has the lowest and the highest reading of each of those buckets and, for a
-// stream of lab results, each result (null for a sensor).
-export type Series = { point: string; times: string[]; values: number[]; states: SeriesStates | null; lows?: number[]; highs?: number[]; samples?: LabSample[] | null }
+// stream of lab results, each result (null for a sensor). shared names the analyzer the values are from, for a place
+// that shares one with others: from `since` on, only what it read while it was on this place.
+export type Series = { point: string; times: string[]; values: number[]; states: SeriesStates | null; lows?: number[]; highs?: number[]; samples?: LabSample[] | null; shared?: { label: string | null; since: string } | null }
 
 // One lab result. below: it is under what the lab can detect, and value is that limit
 export type LabSample = { time: string; value: number; below: boolean }

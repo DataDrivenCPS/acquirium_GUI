@@ -62,6 +62,21 @@ describe('the pages about the plant', () => {
       expect(requestBodies(fetchMock, 'POST /api/streams/series')[0]).toEqual({ points: ['INF-TOC', 'lab-toc'], start: '2026-09-01T00:00:00.000Z', end: '2026-09-02T00:00:00.000Z', spread: true })
     })
 
+    it('puts charts of the same parameter on one scale when asked', async () => {
+      backend()
+      const user = await open()
+      await screen.findByRole('img', { name: /Influent TOC: 2 values/ })
+      const box = screen.getByRole('checkbox', { name: 'Same scale' })
+      expect(box).toBeDisabled() // one chart has nothing to compare with
+      await user.click(screen.getByTitle('TOC everywhere')) // the row of the picker; a ready-made view is called TOC too
+      await screen.findByRole('img', { name: /BAF TOC \(lab\): 1 lab results/ })
+      const top = () => [...document.querySelectorAll('figure')].map((figure) => Math.max(...[...figure.querySelectorAll('svg text')].map((text) => Number(text.textContent)).filter(Number.isFinite)))
+      const own = top()
+      await user.click(box)
+      expect(own[0]).not.toBe(own[1])
+      expect(top()[0]).toBe(top()[1])
+    })
+
     it('has only the picker and the plot, and leaves the lab check alone until its page is opened', async () => {
       const fetchMock = backend()
       const user = await open()

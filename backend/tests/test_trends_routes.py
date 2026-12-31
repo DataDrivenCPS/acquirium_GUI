@@ -59,8 +59,13 @@ def test_refusals(api):
 def test_the_opening_is_prepared(api, monkeypatch):
     asked = []
     monkeypatch.setattr(server, "find_events", lambda acq, site, streams, start, end: asked.append((start, end)) or {"events": [], "notes": []})
+    plotted = []
+    monkeypatch.setattr(server, "stream_series", lambda acq, points, span, window, spread: plotted.append((points, window)) or {})
     server.prepare_opening()
     assert asked == [(at(0), at(24))]
+    assert plotted == [(["urn:a"], (at(0), at(24)))]
+    api.post("/streams/series", json={**DAY, "points": ["urn:a"], "spread": True})  # as the page asks for its first view
+    assert len(plotted) == 1
     assert api.post("/events", json={"start": "2026-08-31T17:00:00-07:00", "end": "2026-09-01T17:00:00-07:00"}).json() == {"events": [], "notes": []}
     assert len(asked) == 1
     api.post("/events", json={**DAY, "end": at(25).isoformat()})

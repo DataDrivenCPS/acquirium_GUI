@@ -24,7 +24,8 @@ from acquirium_gui.overview import EVENTS_BACK, newest_moment, plant_overview
 from acquirium_gui.query_builder import QuerySpec, ResolveRequest, ResultOptions, query_attributes, resolve_text, run_query, run_streams, to_python
 from acquirium_gui.sample_data import SAMPLE_DRIVERS, SAMPLE_QUERY_RESULT, SAMPLE_STREAMS, live_or_sample
 from acquirium_gui.series import MAX_SERIES, RangeError, stream_series
-from acquirium_gui.site import EMPTY, Site, choices, load_site, named
+from acquirium_gui.shared import with_shared
+from acquirium_gui.site import EMPTY, Site, choices, load_site, named, view_points
 from acquirium_gui.streams import has_streams, live_streams
 from acquirium_gui.timeseries import AcquiriumError
 from acquirium_gui.graph import matched_graph
@@ -205,11 +206,18 @@ class SeriesRequest(BaseModel):
 # reason, and an Acquirium too old to bucket readings is a 501.
 @app.post("/streams/series")
 def streams_series(request: SeriesRequest):
-    window = (request.start, request.end) if request.start is not None else None
     try:
-        answer = stream_series(acq, request.points, request.range or "day", window, **({"spread": True} if request.spread else {}))
+        if request.start is None:  # counted back from the newest reading, which moves
+            return plotted(request)
+        return answered(f"series {request.spread} {request.points}", request, lambda: plotted(request))
     except RangeError as error:
         return rejected(error)
+
+def plotted(request: SeriesRequest):
+    window = (request.start, request.end) if request.start is not None else None
+    answer = stream_series(acq, request.points, request.range or "day", window, **({"spread": True} if request.spread else {}))
+    if request.spread and site.multiplexers:
+        answer = with_shared(acq, site, catalog(), answer)
     if request.spread and site.lab is not None:
         lab = [stream["point"] for stream in catalog() if stream["lab"] and stream["point"] in request.points]
         samples = lab_samples(acq, lab, datetime.fromisoformat(answer["start"]), datetime.fromisoformat(answer["end"])) if lab else {}
@@ -233,7 +241,7 @@ def catalog() -> list[dict]:
 answers = Cache()
 
 # An answer about days that are over is kept for hours, since hardly any reading of them still arrives; one about today for a minute
-def answered(question: str, window: "Window", work_out):
+def answered(question: str, window: "Window | SeriesRequest", work_out):
     over = datetime.now(timezone.utc) - window.end > timedelta(days=2)
     return answers.get((question, window.start, window.end), work_out, seconds=6 * 3600 if over else 60)
 
@@ -247,6 +255,8 @@ def prepare_opening():
         if site.overview:
             get_overview(Moment())
         events(window)
+        if site.views:  # the first view is the one the plot opens with
+            streams_series(SeriesRequest(points=sorted(view_points(site.views[0], catalog())), start=start, end=end, spread=True))
         if site.lab is not None:
             get_lab_check(window)
     except Exception:  # the pages ask again, and show what is wrong
@@ -322,7 +332,7 @@ def export_streams(start: AwareDatetime, end: AwareDatetime, point: list[str] = 
     name = f"{(site.name or 'acquirium').replace(' ', '-').lower()}_{start:%Y-%m-%d}_{end:%Y-%m-%d}.csv"
     if every:  # a bucket starts on a multiple of its size
         start = start.fromtimestamp(start.timestamp() // every * every, start.tzinfo)
-    return StreamingResponse(csv_rows(acq, [known[one] for one in point], start, end, every, site.timezone),
+    return StreamingResponse(csv_rows(acq, site, catalog(), [known[one] for one in point], start, end, every),
                              media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 # Lists the drivers Acquirium is running; sample drivers while it runs none

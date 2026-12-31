@@ -59,7 +59,8 @@ not in the code:
 | `overview` | the parts of the plant on the Plant overview page, each with the signals that say what it is doing and what it measures |
 | `rules`, `gaps` | what counts as an event. A rule is a list of conditions (a state, or above/below a value) that must hold together |
 | `notes` | folders of operator notes and shutdown reasons |
-| `lab` | how a workbook of lab results is read, the tolerance for a sensor, and analyzers shared by several places |
+| `multiplexers` | analyzers that take turns between places: the signal, which place each valve lets through, since when the valves mean that, and `flush_minutes`, how long after a switch the line still holds water of the place before. The page then has a line per place, made from the readings of its turns, in the plot, the lab check and the CSV |
+| `lab` | how a workbook of lab results is read, and the tolerance for a sensor |
 
 Without a profile `/streams` is unchanged, and the places and parameters come from the plant model.
 
@@ -97,10 +98,10 @@ Paths are shown without the `/api` prefix (`GET /api/streams`, and so on). Each 
 | `POST /settings/reset` | puts every setting back to its default |
 | `GET /streams` | every stream with its newest reading, the class of its property and where it sits (host, host type, processes, position along the flow). `?readings=false` skips the readings, the slow part on a large plant, and answers with none for every stream |
 | `POST /overview` | the plant at one moment (`{at}`, or the newest reading without it): the parts the site profile names with their states, since when, their values and the day before them, and the events of the week before |
-| `POST /streams/series` | the history of chosen streams for the plot: one mean value per bucket of time and, for text readings, the states and the share of each bucket spent in each, over one window for all of them. The window is a named range that ends at their newest reading (`{points, range}`, range `day`, `week`, `month` or `year`) or a start and an end with their time zone (`{points, start, end}`); the bucket size is picked to cut it into about 300 buckets. A 400 with the reason for a window that cannot be plotted, a 501 when Acquirium cannot reduce readings (0.4.1 and older), a 502 with the reason when it refuses. With `spread: true` also the lowest and highest reading of each bucket, and lab results one by one |
+| `POST /streams/series` | the history of chosen streams for the plot: one mean value per bucket of time and, for text readings, the states and the share of each bucket spent in each, over one window for all of them. The window is a named range that ends at their newest reading (`{points, range}`, range `day`, `week`, `month` or `year`) or a start and an end with their time zone (`{points, start, end}`); the bucket size is picked to cut it into about 300 buckets. A 400 with the reason for a window that cannot be plotted, a 501 when Acquirium cannot reduce readings (0.4.1 and older), a 502 with the reason when it refuses. With `spread: true` also the lowest and highest reading of each bucket, lab results one by one, and for a place measured by a shared analyzer the readings of its turns (`shared` on its line says of which analyzer and since when) |
 | `GET /streams/export` | the readings of chosen streams as a CSV file (`?point=&point=&start=&end=`, and `every=` seconds for means), written as it is read |
 | `GET /site` | the plant's name and clock, the places and parameters to pick by, and the ready-made views |
-| `POST /events` | what happened between `start` and `end`: when a rule was on, when nothing was recorded, the operator notes, and which rules could only be checked from some time on |
+| `POST /events` | what happened between `start` and `end`: when a rule was on, when nothing was recorded, and the operator notes |
 | `POST /events/context` | what the signals that matter for a `rule` read before, during and after an event |
 | `POST /lab/check` | every lab result between `start` and `end` beside what the sensor of the same place read, and how far off it was |
 | `GET /drivers` | the drivers Acquirium runs |

@@ -12,8 +12,8 @@ PROFILE = site(
     parameters=[{"id": "toc", "label": "TOC"}, {"id": "ammonia", "label": "Ammonia"}],
     lab={"source_id": "lab", "uri": "urn:lab-", "time": "When", "place": "Code", "skip": ["TEST"], "tolerance_percent": 4,
          "places": {"INF": {"location": "influent"}, "INF-B": {"location": "influent"}, "BAF": {"location": "baf"}},
-         "columns": {"TOC": {"parameter": "toc", **COLUMN}, "TOC-COMB": {"parameter": "toc", **COLUMN}, "NH3": {"parameter": "ammonia", **COLUMN}},
-         "multiplexers": [{"signal": "shared", "parameter": "toc", "since": "2026-09-01T00:00", "valves": {"v1": "influent", "v2": "baf"}}]})
+         "columns": {"TOC": {"parameter": "toc", **COLUMN}, "TOC-COMB": {"parameter": "toc", **COLUMN}, "NH3": {"parameter": "ammonia", **COLUMN}}},
+    multiplexers=[{"signal": "shared", "parameter": "toc", "since": "2026-09-01T00:00", "valves": {"v1": "influent", "v2": "baf"}}])
 WHEN = datetime(2026, 9, 1, 8)
 
 # Asserts that each table of a sheet is read by its own headings.

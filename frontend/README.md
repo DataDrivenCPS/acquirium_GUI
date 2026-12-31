@@ -86,8 +86,8 @@ src/
                         d3 does the arithmetic (scales, ticks, the line's path) and React writes the SVG; chart.ts
                         has the calculations that need no drawing
                         With its `detail` prop (Plant trends) it also draws a pale band from the lowest to the highest reading,
-                        lab results as diamonds in the chart of their sensor, and stretches of time to shade, and it has
-                        room for what a page adds over and under the charts (PlotDetail)
+                        lab results as diamonds in the chart of their sensor, and stretches of time to shade, it can put charts
+                        of the same quantity on one scale (Same scale), and it has room for what a page adds over and under the charts (PlotDetail)
     trends/             the pages about the plant, for operators: Plant trends, Alarms and Lab check. PlantPages holds
                         what they share: one stretch of time (a zoom into the plot changes no other page), the picked
                         streams, and the way from an event or a lab stream to the plot and back.

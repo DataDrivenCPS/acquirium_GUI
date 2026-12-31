@@ -5,6 +5,8 @@ from collections.abc import Iterator
 from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
+from .shared import began, shared_columns, sharing
+from .site import Signals, Site
 from .timeseries import States, read_many, read_states
 
 # How much is read at once: so many days of all the streams together. Acquirium takes about as long for a day of raw
@@ -15,19 +17,24 @@ MEAN_CHUNK = timedelta(days=30)
 def raw_chunk(streams: int) -> timedelta:
     return timedelta(days=min(max(RAW_STREAM_DAYS // streams, 1), 30))
 
-def heading(stream: dict) -> str:
-    """'Influent TOC (ppm)', and the control system's own name behind it where it has one: [INF-TOC (ppm)]"""
+def heading(stream: dict, analyzer: str | None = None) -> str:
+    """'Influent TOC (ppm)', and the control system's own name behind it where it has one: [INF-TOC (ppm)]. `analyzer`
+    says which shared analyzer it was read from, and from when on."""
     unit = stream.get("unit_name") or (stream.get("unit") or "").split(":")[-1]
     name = f"{stream['label'] or stream['point']}{f' ({unit})' if unit and unit != 'UNITLESS' else ''}"
-    return f"{name} [{stream['signal']}]" if stream.get("signal") else name
+    names = "; ".join(one for one in (stream.get("signal"), analyzer) if one)
+    return f"{name} [{names}]" if names else name
 
-def csv_rows(acq: Any, streams: list[dict], start: datetime, end: datetime, every: int | None, zone: str | None) -> Iterator[str]:
+def csv_rows(acq: Any, site: Site, catalog: list[dict], streams: list[dict], start: datetime, end: datetime, every: int | None) -> Iterator[str]:
     """The lines of the file: a time and a column for each stream. With `every` (seconds) a row is the mean of that
     long, else there is a row for each time any of the streams has a reading. Text (a state, or a lab result under
     the detection limit) is written as it is. With `every` a row has the state the stream was in or, where it changed,
     the first one it changed to, without a detail that is new in every reading (see state_name)."""
     uris = [acq.client.node_uri(stream["point"]) for stream in streams]
+    zone = site.timezone
     clock = ZoneInfo(zone or "UTC")
+    signals = Signals(acq, site, catalog)
+    analyzers = [sharing(site, signals, stream) for stream in streams]
     line = io.StringIO()
     writer = csv.writer(line)
 
@@ -37,13 +44,21 @@ def csv_rows(acq: Any, streams: list[dict], start: datetime, end: datetime, ever
         line.truncate()
         return text
 
-    writer.writerow([f"Time ({zone or 'UTC'})", *(heading(stream) for stream in streams)])
+    writer.writerow([f"Time ({zone or 'UTC'})", *(
+        heading(stream, f"{one.signal} from {began(one):%Y-%m-%d}" if one and began(one) < end else None) for stream, one in zip(streams, analyzers))])
     yield flush()
     chunk = raw_chunk(len(streams)) if every is None else MEAN_CHUNK
     at = start
     while at < end:
         until = min(at + chunk, end)
         columns = _columns(acq.address, uris, at, until, every)
+        # the columns of the places that a shared analyzer measures, as the plot shows them
+        shared = shared_columns(acq, site, catalog, [stream["point"] for stream, one in zip(streams, analyzers) if one], at, until, timedelta(seconds=every) if every else None)
+        for index, stream in enumerate(streams):
+            if stream["point"] in shared:
+                since, _, rows = shared[stream["point"]]
+                kept = {time: value for time, value in columns[index][0].items() if time + timedelta(seconds=every or 0) <= since}
+                columns[index] = (kept | dict(rows["mean"]), False)
         held = [""] * len(columns)  # with `every`, the state each stream of text is in
         # a reading on the edge of two pieces belongs to the second one
         for time in sorted(time for time in set().union(*(values for values, _ in columns)) if time < until):

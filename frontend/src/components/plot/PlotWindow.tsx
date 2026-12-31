@@ -5,7 +5,7 @@ import { useDebouncedPost } from '../../hooks/useDebouncedPost'
 import { useRefreshMs } from '../../hooks/usePolledJson'
 import { useWidth } from '../../hooks/useWidth'
 import Window from '../layout/Window'
-import { bucketName, type Choice, mainKind, marginFor, toBoxTime, windowBetween } from './chart'
+import { bucketName, type Choice, mainKind, marginFor, toBoxTime, valueDomain, windowBetween } from './chart'
 import { placeOf } from './place'
 import SeriesChart, { LEFT, type Period, RIGHT, type Shade, type Stretch } from './SeriesChart'
 import './Plot.css'
@@ -85,6 +85,7 @@ function PlotWindow({ streams, onRemove, title = 'Plot', start = { range: 'day' 
   const [target, setTarget] = useState<string | null>(null) // the dashboard chosen in the list; null while it was not touched
   const [added, setAdded] = useState(false) // whether the plot was just added to a dashboard, to say so
   const [zoomedFrom, setZoomedFrom] = useState<Choice[]>(detail?.zoomedTo ? [start] : []) // what was shown before each zoom, oldest first: what Undo zoom goes back to
+  const [sameScale, setSameScale] = useState(false) // whether charts of the same parameter have the same value axis
   const [hover, setHover] = useState<number | null>(null) // the time pointed at, shared by every chart
   const [band, setBand] = useState<Stretch | null>(null) // the stretch being dragged over in one chart, marked in all
   const [chartsRef, width] = useWidth<HTMLDivElement>(DEFAULT_WIDTH)
@@ -148,6 +149,20 @@ function PlotWindow({ streams, onRemove, title = 'Plot', start = { range: 'day' 
   const sensorOf = (lab: Stream) => streams.find((stream) => !stream.lab && sameThing(stream, lab))
   const charts = detail ? streams.filter((stream) => !stream.lab || sensorOf(stream) === undefined) : streams
   const lineOf = (stream: Stream) => answer?.series.find((line) => line.point === stream.point)
+  const resultsOf = (stream: Stream) => (!detail ? [] : stream.lab ? [stream] : streams.filter((other) => other.lab && sensorOf(other)?.point === stream.point))
+  // The value axis of each parameter, for charts on the same scale: it holds the values of all its charts. A
+  // parameter with one chart needs none, and one without numbers has none.
+  const scales = new Map<string, [low: number, high: number]>()
+  const alike = charts.filter((stream) => stream.parameter != null && charts.some((other) => other !== stream && other.parameter === stream.parameter))
+  for (const stream of sameScale ? alike : []) {
+    const line = lineOf(stream)
+    const samples = resultsOf(stream).flatMap((result) => lineOf(result)?.samples ?? [])
+    const values = stream.lab ? [] : (line?.values ?? [])
+    if (values.length + samples.length === 0) continue
+    const [low, high] = valueDomain(values, samples, stream.lab ? [] : line?.lows, stream.lab ? [] : line?.highs)
+    const [lowest, highest] = scales.get(stream.parameter!) ?? [low, high]
+    scales.set(stream.parameter!, [Math.min(low, lowest), Math.max(high, highest)])
+  }
   // All the way back: to what was shown before the first zoom
   const resetZoom = () => show(zoomedFrom[0], [])
 
@@ -250,6 +265,12 @@ function PlotWindow({ streams, onRemove, title = 'Plot', start = { range: 'day' 
         <button type="button" title="Back to the stretch of time before the first zoom" disabled={zoomedFrom.length === 0} onClick={resetZoom}>
           Reset zoom
         </button>
+        {detail && (
+          <label className="plot-time" title="Charts of the same parameter get the same value axis, to compare one place with another">
+            <input type="checkbox" checked={sameScale} disabled={alike.length === 0} onChange={(event) => setSameScale(event.target.checked)} />
+            Same scale
+          </label>
+        )}
         {'from' in choice && choice.from !== '' && choice.to !== '' && asked === null && <span className="text-error">From must be before To.</span>}
         {answer !== null && streams.length > 0 && (
           <span className="muted">
@@ -268,7 +289,7 @@ function PlotWindow({ streams, onRemove, title = 'Plot', start = { range: 'day' 
         ) : (
           charts.map((stream) => {
             const line = lineOf(stream)
-            const results = !detail ? [] : stream.lab ? [stream] : streams.filter((other) => other.lab && sensorOf(other)?.point === stream.point)
+            const results = resultsOf(stream)
             return (
             <SeriesChart
               key={stream.point}
@@ -279,6 +300,7 @@ function PlotWindow({ streams, onRemove, title = 'Plot', start = { range: 'day' 
               series={detail && stream.lab && line ? { ...line, times: [], values: [], lows: [], highs: [] } : line}
               samples={results.flatMap((result) => lineOf(result)?.samples ?? [])}
               shades={detail?.shades}
+              scale={scales.get(stream.parameter ?? '')}
               period={period}
               width={width}
               left={left}
